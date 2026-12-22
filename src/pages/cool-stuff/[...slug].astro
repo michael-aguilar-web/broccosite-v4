@@ -12,7 +12,7 @@ const { item } = Astro.props;
 const { Content } = await render(item);
 ---
 
-<SectionLayout title={`${item.data.title} — broccosite`} description={item.data.description ?? item.data.title} section="cool-stuff">
+<SectionLayout title={`${item.data.title} — broccosite`} description={item.data.description ?? item.data.title} section="cool-stuff" image={`/share/cool-stuff/${item.id}.jpg`}>
   <ContentArticle title={item.data.title} backHref="/cool-stuff/" backLabel="cool stuff" publishedDate={item.data.publishedDate} updatedDate={item.data.updatedDate}>
     <Content />
   </ContentArticle>

@@ -13,7 +13,7 @@ const { Content } = await render(note);
 const gameName = note.data.game === 'tft' ? 'tft' : 'apex';
 ---
 
-<SectionLayout title={`${note.data.title} — broccosite`} description={note.data.description ?? note.data.title} section="games">
+<SectionLayout title={`${note.data.title} — broccosite`} description={note.data.description ?? note.data.title} section="games" image={`/share/games/${note.data.game}.jpg`}>
   <ContentArticle title={note.data.title} backHref={`/games/${note.data.game}/`} backLabel={gameName} publishedDate={note.data.publishedDate} updatedDate={note.data.updatedDate}>
     <Content />
   </ContentArticle>

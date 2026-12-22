@@ -64,9 +64,8 @@
 
 .link-status small {
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
 }
 
 .temporary-link.inactive {

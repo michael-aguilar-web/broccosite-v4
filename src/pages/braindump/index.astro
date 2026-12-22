@@ -26,7 +26,7 @@ const formatDate = (date: Date) => new Intl.DateTimeFormat('en', { year: 'numeri
           {(post.data.publishedDate ?? post.data.updatedDate) && (
             <time datetime={(post.data.publishedDate ?? post.data.updatedDate)?.toISOString()}>{formatDate((post.data.publishedDate ?? post.data.updatedDate)!)}</time>
           )}
-          <h3><a href={`/braindump/${post.id}/`}>{post.data.title}</a></h3>
+          <h2><a href={`/braindump/${post.id}/`}>{post.data.title}</a></h2>
           <div class="tag-row">{post.data.tags.map((tag) => <span>{tag}</span>)}</div>
         </article>
       ))}

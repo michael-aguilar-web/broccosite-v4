@@ -15,7 +15,7 @@
 .timeline-entry { position: relative; padding: 0 0 3.75rem; }
 .timeline-marker { position: absolute; top: 0.45rem; left: -2.25rem; width: 0.75rem; height: 0.75rem; background: var(--paper); border: 3px solid var(--leaf); border-radius: 50%; }
 .timeline-entry time { color: var(--muted); font-size: 0.9rem; text-transform: lowercase; }
-.timeline-entry h3 { margin: 0.35rem 0 0.7rem; font-size: clamp(1.7rem, 4vw, 2.35rem); }
+.timeline-entry h2 { margin: 0.35rem 0 0.7rem; font-size: clamp(1.7rem, 4vw, 2.35rem); }
 .tag-row { display: flex; gap: 0.45rem; flex-wrap: wrap; }
 .tag-row span { padding: 0.22rem 0.6rem; color: var(--leaf-dark); background: var(--sprout-soft); border-radius: var(--radius-button); font-size: 0.82rem; font-weight: 550; }
 
@@ -29,7 +29,7 @@
 .game-card:hover .game-art img { transform: scale(1.025); }
 .game-card-copy strong { display: block; font: 650 clamp(1.7rem, 4vw, 2.6rem) 'Quicksand', ui-rounded, sans-serif; }
 .game-card-copy small { display: block; max-width: 25rem; margin-top: 0.45rem; color: var(--muted); font-size: 0.9rem; }
-.game-count { margin-top: 1.5rem; color: var(--leaf-dark); font-size: 0.8rem; font-weight: 600; }
+.game-count { margin-top: 1.5rem; color: var(--leaf-dark); font-size: 0.82rem; font-weight: 600; }
 
 .game-landing { max-width: 58rem; padding-top: clamp(2rem, 4vw, 3rem); padding-bottom: clamp(4rem, 8vw, 6.5rem); }
 .game-landing.page-width { width: min(58rem, calc(100% - 2rem)); }
@@ -39,18 +39,18 @@
 .simple-index { padding: clamp(4rem, 8vw, 7rem) 0; }
 .simple-index h2 { font-size: clamp(2rem, 5vw, 3.5rem); }
 .simple-index ol { margin: 2rem 0 0; padding: 0; border-top: 1px solid var(--line); list-style: none; counter-reset: notes; }
-.simple-index > ol > li { display: flex; padding: 1rem 0; justify-content: space-between; border-bottom: 1px solid var(--line); counter-increment: notes; }
+.simple-index > ol > li { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); counter-increment: notes; }
 .simple-index > ol > li > a span::before,
-.simple-index-folder-title::before { margin-right: 1rem; color: var(--leaf); content: counter(notes, decimal-leading-zero); font-size: 0.72rem; }
+.simple-index-folder-title::before { margin-right: 1rem; color: var(--leaf-dark); content: counter(notes, decimal-leading-zero); font-size: 0.82rem; }
 .simple-index > ol > li small { color: var(--muted); }
 .simple-index > ol > .simple-index-folder { display: block; padding: 0; }
 .simple-index-folder summary { display: flex; padding: 1rem 0; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; }
 .simple-index-folder summary::-webkit-details-marker { display: none; }
-.simple-index-folder-toggle { color: var(--leaf); font-size: 1.15rem; line-height: 1; transition: transform 160ms ease; }
+.simple-index-folder-toggle { color: var(--leaf-dark); font-size: 1.15rem; line-height: 1; transition: transform 160ms ease; }
 .simple-index-folder details[open] .simple-index-folder-toggle { transform: rotate(45deg); }
 .simple-index-folder ul { margin: 0 0 0.8rem 2.25rem; padding: 0 0 0 1rem; border-left: 1px solid var(--line); list-style: none; }
 .simple-index-folder ul li { padding: 0; }
-.simple-index-folder ul a { display: flex; min-height: 2.5rem; padding: 0.45rem 0.65rem; align-items: center; gap: 0.65rem; color: var(--ink-soft); border-radius: var(--radius-card); text-decoration: none; }
+.simple-index-folder ul a { display: flex; min-height: 2.75rem; padding: 0.45rem 0.65rem; align-items: center; gap: 0.65rem; color: var(--ink-soft); border-radius: var(--radius-card); text-decoration: none; }
 .simple-index-folder ul a:hover { color: var(--link-hover); background: var(--sprout-soft); }
 .simple-index-folder ul svg { width: 1rem; height: 1rem; flex: 0 0 auto; fill: none; stroke: var(--muted); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; }
 

@@ -43,6 +43,25 @@ body {
 
 #main-content { flex: 1 0 auto; }
 
+.skip-link {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 30;
+  padding: 0.65rem 1rem;
+  color: var(--leaf-dark);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  font: 650 0.95rem 'Quicksand', ui-rounded, sans-serif;
+  text-decoration: none;
+}
+.skip-link:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; white-space: nowrap; }
+/* On wider screens it sits in the header's empty space, between the site title and the menu. */
+@media (min-width: 48rem) {
+  .skip-link { top: 1.3rem; left: calc((100% - var(--page-wide)) / 2 + 8.25rem); }
+}
+
 a { color: inherit; }
 button, summary, a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: var(--brocco-focus-width) solid var(--brocco-focus-ring); outline-offset: var(--brocco-focus-offset); }

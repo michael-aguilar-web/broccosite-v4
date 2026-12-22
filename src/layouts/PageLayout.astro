@@ -11,6 +11,8 @@ interface Props {
   description?: string;
   section?: string;
   pageClass?: string;
+  /** Path of the picture shown when the page is shared. */
+  image?: string;
 }
 
 const {
@@ -18,7 +20,11 @@ const {
   description = 'Michael’s personal site.',
   section = '',
   pageClass = '',
+  image,
 } = Astro.props;
+
+const pageUrl = new URL(Astro.url.pathname, Astro.site);
+const shareImage = new URL(image ?? '/broccocolon3.png', Astro.site);
 ---
 
 <!doctype html>
@@ -34,10 +40,19 @@ const {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..700&family=Quicksand:wght@400..700&display=swap" rel="stylesheet" />
     <title>{title}</title>
+    <link rel="canonical" href={pageUrl} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="broccosite" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:image" content={shareImage} />
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
   </head>
   <body class={pageClass}>
+    <a class="skip-link" href="#main-content">skip to content</a>
     <SiteHeader activeSection={section} />
-    <main id="main-content"><slot /></main>
+    <main id="main-content" tabindex="-1"><slot /></main>
     <SiteFooter />
     <script>
       for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
