@@ -21,7 +21,8 @@
   text-align: center;
 }
 
-.content-header h1 {
+.content-header h1,
+.game-title h1 {
   max-width: 15ch;
   margin: 0 auto;
   font-size: clamp(2.5rem, 6vw, 3.8rem);

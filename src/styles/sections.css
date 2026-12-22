@@ -6,7 +6,6 @@
 .filter-chip.active { color: var(--brocco-switch-thumb); background: var(--brocco-switch-on); border-color: var(--brocco-switch-on); }
 
 .category-title { margin-top: clamp(2.75rem, 6vw, 4.5rem); }
-.category-title h1 { font-size: clamp(3.15rem, 7.5vw, 4.65rem); }
 .category-grid { margin-top: clamp(2.25rem, 4.5vw, 3.25rem); }
 .category-width { width: min(58rem, calc(100% - 2rem)); margin-inline: auto; }
 .timeline-section { padding-bottom: clamp(4rem, 8vw, 6.5rem); }
@@ -34,7 +33,6 @@
 .game-landing { max-width: 58rem; padding-top: clamp(2rem, 4vw, 3rem); padding-bottom: clamp(4rem, 8vw, 6.5rem); }
 .game-landing.page-width { width: min(58rem, calc(100% - 2rem)); }
 .game-title { text-align: center; }
-.game-title h1 { max-width: 16ch; margin: 0 auto; font-size: clamp(2.8rem, 7vw, 4.5rem); line-height: 1.02; }
 .game-landing .simple-index { width: 100%; padding: clamp(2.75rem, 6vw, 4.5rem) 0 0; }
 .simple-index { padding: clamp(4rem, 8vw, 7rem) 0; }
 .simple-index h2 { font-size: clamp(2rem, 5vw, 3.5rem); }
@@ -108,7 +106,7 @@
 .wiki-tree-folder[open] .wiki-folder-icon--open { display: block; }
 .wiki-main { min-width: 0; }
 .wiki-document { width: min(51rem, calc(100% - 3rem)); margin: 0 auto; padding: 2rem 0 clamp(2.5rem, 5vw, 4rem); }
-.wiki-document h1 { margin-bottom: 1.5rem; font-size: clamp(2.8rem, 6vw, 4rem); }
+.wiki-document h1 { margin-bottom: 1.5rem; font-size: clamp(2.5rem, 6vw, 3.8rem); line-height: 1.02; }
 .wiki-document h2 { margin: 3.25rem 0 0.9rem; padding-bottom: 0.55rem; border-bottom: 1px solid var(--line); font-size: 1.8rem; }
 .wiki-document ul { padding-left: 1.25rem; }
 .wiki-document li { margin: 0.55rem 0; }
