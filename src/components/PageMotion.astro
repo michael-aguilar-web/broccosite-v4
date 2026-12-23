@@ -71,6 +71,24 @@
       }
     };
 
+    // If the next page takes long, a broccoli hops in the empty one. Returns a function that takes it away.
+    const HOP = [
+      { offset: 0, translate: '0 0', scale: '1 1', easing: 'ease-out' },
+      { offset: 0.14, translate: '0 0', scale: '1.12 0.84', easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' },
+      { offset: 0.36, translate: '0 -34%', scale: '0.95 1.07', easing: 'cubic-bezier(0.6, 0, 0.8, 0.3)' },
+      { offset: 0.56, translate: '0 0', scale: '1.1 0.87', easing: 'ease-in-out' },
+      { offset: 0.7, translate: '0 0', scale: '0.97 1.04', easing: 'ease-in-out' },
+      { offset: 0.82, translate: '0 0', scale: '1 1' }, { offset: 1, translate: '0 0', scale: '1 1' },
+    ];
+    const showWait = () => {
+      const box = Object.assign(document.createElement('div'), { className: 'page-wait' }), img = Object.assign(new Image(), { src: '/favicon.png', alt: '' });
+      box.append(img); document.body.append(box);
+      box.animate({ opacity: [0, 1] }, { duration: 160, easing: 'ease-out' }); img.animate(HOP, { duration: 900, iterations: Infinity });
+      const landed = after(700); // it never just blinks: once it shows, it finishes a hop
+      return async () => { await landed; await box.animate({ opacity: 0 }, { duration: 120, easing: 'ease-in', fill: 'forwards' }).finished; box.remove(); };
+    };
+    addEventListener('load', () => { new Image().src = '/favicon.png'; }); // so it's there when the connection isn't
+
     addEventListener('click', async (e) => {
       const a = e.target.closest?.('a[href]');
       if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !('onpagereveal' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -82,23 +100,24 @@
       const mine = trip, h1 = document.querySelector('main h1'), parts = partsOf(h1);
       const leave = (el, frame, options) => { const m = el.animate(frame, { easing: IN_OUT, fill: 'both', ...options }); cleanup.push(() => m.cancel()); };
 
-      // The next page is usually there already. If not, this one stays, dimmed, until it is.
-      const page = fetchPage(to).catch(() => {}), isHere = await Promise.race([page.then(() => true), after(60)]);
-      if (mine !== trip) return;
-      if (!isHere) {
-        [h1, ...parts].forEach((el) => el && leave(el, { opacity: 0.4 }, { duration: 200 }));
-        await Promise.race([page, after(10000)]);
-        if (mine !== trip) return;
-      }
-
-      // Then it clears out, and the next one comes in on the same beat every time.
+      // This page clears out right on the click. The next one is usually there by then.
       leaving = true; remember(now());
+      const page = fetchPage(to).catch(() => {});
       parts.forEach((el) => leave(el, { opacity: 0 }, { duration: 150 }));
       if (h1 && isSeen(h1)) {
         const { letters, undo } = split(h1), at = spread(letters, 32); cleanup.push(undo);
         letters.forEach((l, i) => leave(l, { transform: 'translateY(-0.28em)', opacity: 0 }, { duration: 128, delay: at(i) }));
       }
-      await after(GO); if (mine !== trip) return;
+      const isHere = Promise.race([page, after(10000)]).then(() => true);
+      await after(GO);
+      if (!await Promise.race([isHere, after(600)])) {
+        if (mine !== trip) return;
+        const hide = showWait(); cleanup.push(() => document.querySelector('.page-wait')?.remove());
+        await isHere; if (mine !== trip) return;
+        await hide(); if (mine !== trip) return;
+        remember(now() - GO);
+      }
+      if (mine !== trip) return;
       location.href = to;
       await after(10000); if (mine === trip) stay(); // in case it never comes
     });
@@ -181,6 +200,9 @@
   ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
   ::view-transition-new(root) { animation: page-in 128ms ease-out both; mix-blend-mode: normal; }
   @keyframes page-in { from { opacity: 0; } }
+
+  .page-wait { position: fixed; left: 50%; top: 40%; width: 5rem; margin-left: -2.5rem; pointer-events: none; }
+  .page-wait img { display: block; width: 100%; transform-origin: 50% 100%; }
 
   /* The letters fade as they go, so nothing is cut off at an edge. */
   .moving-word, .moving-word > span { display: inline-block; }
