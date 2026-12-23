@@ -13,12 +13,16 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   // The body's outline as seen from a given distance, facing you. Near parts look bigger, so measure it instead of guessing.
   const cloud = []; for (const m of now.body) { const p = m.geometry.attributes.position; for (let k = 0; k < p.count; k += 5) cloud.push(new T.Vector3().fromBufferAttribute(p, k).applyAxisAngle(new T.Vector3(1, 0, 0), .1)); }
   const seen = d => { let t = -9, b = 9, l = 9, r = -9; for (const p of cloud) { const y = p.y / (d - p.z), x = p.x / (d - p.z); if (y > t) t = y; if (y < b) b = y; if (x < l) l = x; if (x > r) r = x; } return { t, b, l, r }; };
-  let W = 1, H = 1, at = { x: 0, y: 0, size: 1 }, fit = 9, yaw = 0, pitch = .1, zoom = 1, zz = 1, vy = 0, vp = 0, held = false, turned = false, blink = 3, hop = 0;
+  let W = 1, H = 1, at = { x: 0, y: 0, size: 1 }, fit = 9, yaw = 0, pitch = .1, zoom = 1, zz = 1, vy = 0, vp = 0, held = false, turned = false, blink = 3, hop = 0, edges = [];
   const size = () => {
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W) return;
     gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.setSize(W, H, false); at = place(W, H);
     const k = H / 2 / Math.tan(cam.fov * Math.PI / 360); fit = 9; for (let i = 0; i < 8; i++) { const o = seen(fit); fit *= (o.t - o.b) * k / at.size; }
     const o = seen(fit); cam.aspect = W / H; cam.setViewOffset(W, H, W / 2 - at.x + (o.l + o.r) / 2 * k, H / 2 - at.y - (o.t + o.b) / 2 * k, W, H);
+    // How far the body reaches to each side at each height, for the scan's line. Smoothed, so that the line's length changes gently.
+    const rows = Array.from({ length: 41 }, () => [0, 0]);
+    for (const p of cloud) { const row = rows[Math.round((o.t - p.y / (fit - p.z)) / (o.t - o.b) * 40)], x = (p.x / (fit - p.z) - (o.l + o.r) / 2) * k; if (x < row[0]) row[0] = x; if (x > row[1]) row[1] = x; }
+    edges = rows.map((_, i) => { const near = rows.slice(Math.max(0, i - 3), i + 4); return [0, 1].map(side => near.reduce((sum, row) => sum + row[side], 0) / near.length + (side - .5) * at.size * .12); });
   };
   // --- scans: a line travels down the body, with the next scan above it and the last one below
   let shown = 'skin', next = null, asked = 'skin', sweep = 0;
@@ -29,7 +33,9 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
     const want = ready.has(asked) ? asked : 'skin'; if (!next && want !== shown) { next = want; sweep = 0; }
     if (!next) { span(shown, -1e3, 1e4); onscan(null, at); return; }
     const k = Math.min(1, sweep), y = at.y + at.size * (1.08 * k * k * (3 - 2 * k) - .54);
-    span(next, -1e3, y); span(shown, y, 1e4); onscan(y, at);
+    span(next, -1e3, y); span(shown, y, 1e4);
+    const row = Math.min(39.99, Math.max(0, ((y - at.y) / at.size + .5) * 40)), i = Math.floor(row), side = n => at.x + edges[i][n] + (edges[i + 1][n] - edges[i][n]) * (row - i);
+    onscan(y, at, side(0), side(1));
   }
   // --- hands
   const touches = new Map(); let far = 0, moved = 0;

@@ -37,7 +37,7 @@ for (const link of links) {
 function place(W, H) {
   if (!stacked.matches) {
     // From level with the greeting down to the last row of links, unless that would crowd the greeting.
-    const top = title.offsetTop + title.offsetHeight * .1, size = Math.min(bottom.offsetTop + bottom.offsetHeight * .7 - top, W * .48, 640);
+    const top = title.offsetTop + title.offsetHeight * .1, size = Math.min(bottom.offsetTop + bottom.offsetHeight * .7 - top, W * .52, 640);
     const edge = title.parentElement.getBoundingClientRect().right - canvas.getBoundingClientRect().left;
     return { x: edge - size / 2, y: top + size / 2, size };
   }
@@ -45,9 +45,9 @@ function place(W, H) {
   return { x: W / 2, y: (top + end) / 2, size };
 }
 
-function onscan(y, at) {
+function onscan(y, at, left, right) {
   line.style.opacity = y === null ? 0 : 1; if (y === null) return;
-  line.style.width = `${at.size * 1.12}px`; line.style.transform = `translate(${at.x - at.size * .56}px, ${y}px)`;
+  line.style.width = `${right - left}px`; line.style.transform = `translate(${left}px, ${y}px)`;
 }
 
 const next = () => { stop(); choose(tour[tour.indexOf(on) + 1] ?? null); if (!noHover.matches) leave(); };
