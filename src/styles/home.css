@@ -7,7 +7,8 @@
 
 .home-page #main-content { display: grid; flex: 1 0 auto; }
 /* The same line as on other pages, but see-through, so it takes on the scan's page color. */
-.home-page .site-header { border-bottom-color: color-mix(in srgb, var(--ink) 18%, transparent); }
+.home-page { --home-line: color-mix(in srgb, var(--ink) 18%, transparent); }
+.home-page .site-header { border-bottom-color: var(--home-line); }
 
 .home-stage { position: relative; display: grid; min-width: 0; overflow: clip; }
 
@@ -70,7 +71,19 @@
 .home-links a.is-on { translate: 0.2em 0; }
 .is-scanning .home-links:not(.home-links--inactive) a:not(.is-on) { opacity: 0.4; }
 
-.home-links--inactive { display: flex; margin-top: clamp(0.5rem, 2.4svh, 1.375rem); gap: 0 1.375rem; }
+/* A small label and a line set the inactive links apart. */
+.home-links-heading {
+  display: flex;
+  width: 13.5rem;
+  margin: clamp(0.875rem, 3.2svh, 1.75rem) 0 0;
+  gap: 0.75rem;
+  align-items: center;
+  color: var(--muted);
+  font: 600 0.9375rem/1 'Quicksand', ui-rounded, sans-serif;
+}
+.home-links-heading::after { flex: 1; height: 1px; background: var(--home-line); content: ''; }
+
+.home-links--inactive { display: flex; gap: 0 1.375rem; }
 .home-links--inactive a {
   min-height: 2.75rem;
   color: var(--muted);
@@ -89,9 +102,10 @@
 @media (max-width: 51.25rem) {
   .home-column { padding: 0.75rem 0 1.25rem; justify-content: flex-start; }
   .home-column h1 { margin: 0; font-size: min(10.6vw, 2.75rem); }
-  .home-links:not(.home-links--inactive) { margin-top: auto; padding-top: clamp(11rem, 36svh, 22rem); }
+  .home-links:not(.home-links--inactive) { margin-top: auto; padding-top: clamp(11rem, 36svh - 1.75rem, 22rem); }
   .home-links:not(.home-links--inactive) a { min-height: clamp(2.25rem, 5.1svh, 2.75rem); font-size: 1.6875rem; }
-  .home-links--inactive { width: 100%; margin-top: 0.25rem; justify-content: space-between; }
+  .home-links-heading { width: 100%; margin-top: 0.875rem; }
+  .home-links--inactive { width: 100%; justify-content: space-between; }
 }
 
 @media (prefers-reduced-motion: reduce) {

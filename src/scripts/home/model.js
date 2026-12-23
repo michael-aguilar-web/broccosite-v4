@@ -83,14 +83,17 @@ const toon = part => {
 // It shrinks with distance, because on phones the broccoli is drawn farther away and depths there are packed closer together.
 // ears: thicker round the ears, as in the icon. Only for a line drawn under everything else, so it shows just round the
 // silhouette and never breaks up where the head hides part of an ear.
-const inkLine = (color = '#0a0d08', width = 1, view, under = false, back = .0012, ears = under) => {
+// meal: the line swells along with what travels through the gut (MEAL).
+const inkLine = (color = '#0a0d08', width = 1, view, under = false, back = .0012, ears = under, meal = false) => {
   const m = new T.MeshBasicMaterial({ color, side: T.BackSide, depthTest: !under, depthWrite: !under });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, ink, view && { uSpan: views[view].uSpan });
+    Object.assign(sh.uniforms, ink, view && { uSpan: views[view].uSpan }, meal && { uTime: clock });
     if (view) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SPAN).replace('#include <color_fragment>', '#include <color_fragment>\n' + CUT);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 uPx;\n#include <common>').replace('#include <project_vertex>', `#include <project_vertex>\n vec3 vn = normalize(normalMatrix * normal); float edge = length(vn.xy); gl_Position.xy += vn.xy / max(edge, .001) * smoothstep(.35, .8, edge) * uPx * ${width.toFixed(2)}${ears ? ' * (1. + 1.1 * max(smoothstep(.56, .26, distance(position, vec3(-1.016, 1.468, .66))), smoothstep(.52, .24, distance(position, vec3(1.02, 1.468, .66)))))' : ''} * gl_Position.w; gl_Position.z += ${back.toFixed(5)} * min(1., 64. / (gl_Position.w * gl_Position.w)) * gl_Position.w;`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `uniform vec2 uPx;${meal ? ` uniform float uTime; attribute float _run; ${MEAL}` : ''}\n#include <common>`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n ${meal ? BULGE('transformed') : ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n vec3 vn = normalize(normalMatrix * normal); float edge = length(vn.xy); gl_Position.xy += vn.xy / max(edge, .001) * smoothstep(.35, .8, edge) * uPx * ${width.toFixed(2)}${ears ? ' * (1. + 1.1 * max(smoothstep(.56, .26, distance(position, vec3(-1.016, 1.468, .66))), smoothstep(.52, .24, distance(position, vec3(1.02, 1.468, .66)))))' : ''} * gl_Position.w; gl_Position.z += ${back.toFixed(5)} * min(1., 64. / (gl_Position.w * gl_Position.w)) * gl_Position.w;`);
   };
-  m.customProgramCacheKey = () => `ink${width}${view}${back}${ears}`;
+  m.customProgramCacheKey = () => `ink${width}${view}${back}${ears}${meal}`;
   return m;
 };
 // What you see inside: a back wall, bones, and a thin glassy skin in front.
@@ -104,9 +107,13 @@ const LOOK = {
   fossil: { wall: ['#c4aa7c', '#dcc79f'], glass: '#fff3d6', bone: ['#e2cfa6', '#fdf6e4'], line: '#a98f61', hole: '#866c43' },
 };
 export const clock = { value: 0 }; // seconds, for the scans that move
+// What travels through the gut: 1 in the middle of a bite, 0 away from it. s: how far along the gut, in the drawing's units (it is 2916 long).
+// Four bites are on their way at a time. They fade in after the stomach and fade out at the end.
+const MEAL = 'float meal(float s) { float d = (fract(s / 729. - uTime * .06) - .5) * 729.; return exp(-d * d / 620.) * smoothstep(20., 80., s) * smoothstep(2916., 2850., s); }';
+const BULGE = at => `${at} += normal * ${(2.2 * .0076693222).toFixed(5)} * meal(_run * 2916.);`;
 const flat = (view, opts, frag, extra = {}) => new T.ShaderMaterial({
   ...opts, uniforms: { uSpan: views[view].uSpan, ...extra },
-  vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} ${frag.run ? 'attribute float _run; varying float vRun;' : ''} ${frag.cut ? 'attribute vec2 _cut; varying vec2 vCut;' : ''} ${frag.join ? 'attribute float _join; varying float vJoin;' : ''} ${frag.film ? 'uniform float uTime; attribute vec2 _film; varying vec2 vFilm;' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; ${frag.run ? 'vRun = _run * 2000.;' : ''} ${frag.cut ? 'vCut = _cut * 100.;' : ''} ${frag.join ? 'vJoin = _join * 100.;' : ''} ${frag.film ? 'vFilm = _film * vec2(2000., 1.);' : ''} vec3 at = position; ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
+  vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} ${frag.run ? 'uniform float uTime; attribute float _run; varying float vRun;' : ''} ${frag.meal ? MEAL : ''} ${frag.cut ? 'attribute vec2 _cut; varying vec2 vCut;' : ''} ${frag.join ? 'attribute float _join; varying float vJoin;' : ''} ${frag.film ? 'uniform float uTime; attribute vec2 _film; varying vec2 vFilm;' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; ${frag.run ? 'vRun = _run * 2000.;' : ''} ${frag.cut ? 'vCut = _cut * 100.;' : ''} ${frag.join ? 'vJoin = _join * 100.;' : ''} ${frag.film ? 'vFilm = _film * vec2(2000., 1.);' : ''} vec3 at = position; ${frag.meal ? BULGE('at') : ''} ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
   fragmentShader: `${frag.run ? 'uniform float uTime; varying float vRun;' : ''} ${frag.cut ? 'varying vec2 vCut;' : ''} ${frag.join ? 'varying float vJoin;' : ''} ${frag.film ? 'varying vec2 vFilm;' : ''} varying vec3 vN, vP, vE; varying float vNear; ${SPAN}\n float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }\n ${frag.pre ?? ''}\n void main() { ${CUT} vec3 n = normalize(vN), e = normalize(vE); float sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4))); ${frag.main}\n #include <colorspace_fragment>\n }`,
 });
 const SMILE = [[228.0,240.0],[228.2,245.5],[229.7,250.3],[232.3,254.4],[235.9,257.6],[240.0,260.0],[244.5,261.4],[249.3,261.8],[253.9,261.0],[258.2,259.1],[262.0,256.0],[265.1,251.7],[267.6,247.0],[269.8,242.5],[271.8,239.3],[274.0,238.0],[276.5,239.2],[279.3,242.4],[282.5,246.5],[286.1,250.6],[290.0,254.0],[294.3,255.8],[298.8,256.1],[303.4,255.1],[307.9,253.0],[312.0,250.0],[315.7,246.4],[318.7,242.4],[320.8,238.2],[322.0,234.0],[322.0,230.0]];
@@ -215,7 +222,7 @@ async function bones(body) {
 
 // Two flat tones, and parts on the far side sink back into the body's color.
 const SEG = 'float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }';
-const part = (view, dim, lit, sink = 0, extra = '', pose, uniforms, join) => flat(view, {}, { pose, join, pre: SEG + (uniforms?.uTime ? ' uniform float uTime;' : ''), main: `vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, crisp(sun + .05)); ${extra} c = mix(c, ${glsl(LOOK[view].wall[1])}, ${sink.toFixed(2)} * smoothstep(.15, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, uniforms);
+const part = (view, dim, lit, sink = 0, extra = '', pose, uniforms, join, meal) => flat(view, {}, { pose, join, meal, run: meal, pre: SEG + (meal ? MEAL : uniforms?.uTime ? ' uniform float uTime;' : ''), main: `vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, crisp(sun + .05)); ${extra} c = mix(c, ${glsl(LOOK[view].wall[1])}, ${sink.toFixed(2)} * smoothstep(.15, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, uniforms);
 
 // The folds of the brain, from the sketch.
 const FOLDS = [[[262.0,63.1],[262.0,155.3]],[[208.2,75.9],[214.6,76.7],[219.8,78.7],[223.3,82.3],[225.4,87.4],[226.2,93.8]],[[187.8,116.9],[194.7,119.1],[200.8,119.3],[206.4,117.8],[211.6,114.4],[215.9,109.2]],[[223.6,150.2],[224.2,144.5],[226.0,139.9],[229.1,136.3],[233.5,133.8],[239.0,132.2]],[[241.5,86.2],[240.2,92.8],[240.8,98.4],[242.8,103.1],[246.4,106.6],[251.8,109.2]],[[198.0,132.2],[205.7,134.5],[211.7,137.9],[215.9,142.5]],[[315.8,75.9],[309.4,76.7],[304.2,78.7],[300.7,82.3],[298.6,87.4],[297.8,93.8]],[[336.2,116.9],[329.3,119.1],[323.2,119.3],[317.6,117.8],[312.4,114.4],[308.1,109.2]],[[300.4,150.2],[299.8,144.5],[298.0,139.9],[294.9,136.3],[290.5,133.8],[285.0,132.2]],[[282.5,86.2],[283.8,92.8],[283.2,98.4],[281.2,103.1],[277.6,106.6],[272.2,109.2]],[[326.0,132.2],[318.3,134.5],[312.3,137.9],[308.1,142.5]]];
@@ -287,11 +294,11 @@ async function digestion(body) {
   const face = `${UNITS} if (q.z > 46.) { float line = 9., shine = 9.; ${lines([round(smile)])} ${lines([round([[332, 158], [345, 162], [354, 171], [357, 184]])], 'shine')}
     float open = 1. - .9 * smoothstep(.045, .02, abs(fract(uTime * .23) - .5)); vec2 a = q.xy - vec2(262., 190.), b = q.xy - vec2(312., 184.);
     float eyes = min(length(a / vec2(1., open)), length(b / vec2(1., open))) - 5.8; c = mix(c, ${glsl('#ffd3c8')}, crisp(4.6 - shine)); c = mix(c, ${glsl('#7c3a34')}, max(crisp(2.4 - line), crisp(-eyes))); }`;
-  const rim = inkLine('#cd6876', .55, v, false, 0), gut = ['#f893a2', '#ffb0b8', .5], edge = `c = mix(c, ${glsl('#c8764a')}, crisp(1.9 - vJoin));`; // edge: a line where a tube enters the stomach
+  const rim = inkLine('#cd6876', .55, v, false, 0, false, true), glow = `c = mix(c, ${glsl('#ffd394')}, .6 * meal(vRun * 1.458));`, gut = ['#f893a2', '#ffb0b8', .5], edge = `c = mix(c, ${glsl('#c8764a')}, crisp(1.9 - vJoin));`; // edge: a line where a tube enters the stomach
   const paint = {
     Stomach: [part(v, '#f58b7c', '#ffa292', 0, face, null, { uTime: clock }), inkLine('#c8764a', .8, v, false, -.00006)],
     Pipe: [part(v, '#f3ad8c', '#ffc4a8', 0, edge, null, {}, true), inkLine('#c8764a', .6, v, false, 0)],
-    GutUpper: [part(v, ...gut, edge, null, {}, true), rim], GutLower: [part(v, ...gut), rim],
+    GutUpper: [part(v, ...gut, glow + edge, null, { uTime: clock }, true, true), rim], GutLower: [part(v, ...gut, glow, null, { uTime: clock }, false, true), rim],
   };
   for (const m of await unpack(digestionModel)) {
     const made = add(m.geometry, ...paint[m.name]);

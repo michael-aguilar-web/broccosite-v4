@@ -20,7 +20,7 @@ const inactive = [
 ].map((link) => ({ ...link, view: 'fossil', ground: '#ead9b2' }));
 const groups = [
   { items: links, class: 'home-links', label: 'Links' },
-  { items: inactive, class: 'home-links home-links--inactive', label: 'Inactive links' },
+  { items: inactive, class: 'home-links home-links--inactive', label: 'Inactive links', heading: 'inactive' },
 ];
 ---
 
@@ -30,7 +30,8 @@ const groups = [
     <span class="home-scan" id="home-scan" aria-hidden="true"></span>
     <div class="home-column page-width-wide">
       <h1>hello I’m <a href="/about/">Broccoli</a></h1>
-      {groups.map((group) => (
+      {groups.map((group) => (<>
+        {group.heading && <p class="home-links-heading" aria-hidden="true">{group.heading}</p>}
         <ul class={group.class} aria-label={group.label}>
           {group.items.map((item) => (
             <li>
@@ -41,7 +42,7 @@ const groups = [
             </li>
           ))}
         </ul>
-      ))}
+      </>))}
     </div>
   </div>
 </PageLayout>
