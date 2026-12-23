@@ -2,7 +2,7 @@
 const stage = document.getElementById('home-stage'), canvas = document.getElementById('home-broccoli'), line = document.getElementById('home-scan');
 const title = stage.querySelector('h1'), names = document.querySelector('.home-links'), links = [...document.querySelectorAll('.home-links a')], tour = [...names.querySelectorAll('a')];
 const stacked = matchMedia('(max-width: 51.25rem)'), noHover = matchMedia('(hover: none)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
-const LINGER = 4000; // how long the broccoli stays as you left it
+const LINGER = 2500; // how long the broccoli stays as you left it
 let scene = null, on = null, timer, resting, lingering = false;
 
 function choose(link) {
