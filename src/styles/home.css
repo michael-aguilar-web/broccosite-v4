@@ -7,7 +7,6 @@
 
 .home-page #main-content { display: grid; flex: 1 0 auto; }
 .home-page .site-header { border-bottom-color: transparent; }
-.home-page .site-footer { margin-top: 0; padding: 0.75rem 0 1rem; border-top-color: transparent; }
 
 .home-stage { position: relative; display: grid; min-width: 0; overflow: clip; }
 
@@ -87,7 +86,7 @@
 
 /* Narrow screens: greeting, broccoli, links. */
 @media (max-width: 51.25rem) {
-  .home-column { padding: 0.75rem 0 0; justify-content: flex-start; }
+  .home-column { padding: 0.75rem 0 1.25rem; justify-content: flex-start; }
   .home-column h1 { margin: 0; font-size: min(10.6vw, 2.75rem); }
   .home-links:not(.home-links--inactive) { margin-top: auto; padding-top: clamp(11rem, 36svh, 22rem); }
   .home-links:not(.home-links--inactive) a { min-height: clamp(2.25rem, 5.1svh, 2.75rem); font-size: 1.6875rem; }

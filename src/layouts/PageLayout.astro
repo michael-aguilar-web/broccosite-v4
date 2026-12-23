@@ -53,7 +53,7 @@ const shareImage = new URL(image ?? '/broccocolon3.png', Astro.site);
     <a class="skip-link" href="#main-content">skip to content</a>
     <SiteHeader activeSection={section} />
     <main id="main-content" tabindex="-1"><slot /></main>
-    <SiteFooter />
+    {section !== 'home' && <SiteFooter />}
     <script>
       for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
         const destination = new URL(link.href, window.location.href);
