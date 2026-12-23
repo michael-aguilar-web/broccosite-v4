@@ -6,13 +6,13 @@ import broccoliModel from '../../assets/home/broccoli.glb?url';
 import skeletonModel from '../../assets/home/skeleton.glb?url';
 import nervesModel from '../../assets/home/nerves.glb?url';
 import heartModel from '../../assets/home/heart.glb?url';
-import filmModel from '../../assets/home/film.glb?url';
 import circuitModel from '../../assets/home/circuit.glb?url';
 import lungs from '../../assets/home/scan-lungs.webp?url';
 import heat from '../../assets/home/scan-heat.webp?url';
+import film from '../../assets/home/scan-film.webp?url';
 
 // Scans that aren't modelled yet: a flat drawing, projected onto the front of the model.
-const SKETCH = { lungs, heat };
+const SKETCH = { lungs, heat, film };
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const floorShadow = (y, w) => {
@@ -25,7 +25,7 @@ const floorShadow = (y, w) => {
 };
 
 // Each view is drawn only between two heights on the screen, so one can sweep in over another.
-export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'muscle', 'circuit', 'film', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
+export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'muscle', 'circuit', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
 const SPAN = 'uniform vec2 uSpan;', CUT = 'if (gl_FragCoord.y < uSpan.x || gl_FragCoord.y >= uSpan.y) discard;';
 // How wide the ink line is, as a share of the canvas.
 export const ink = { uPx: { value: new T.Vector2(1, 1) } };
@@ -260,27 +260,6 @@ async function circuit(body) {
   ready.add(v);
 }
 
-// Film scan: the broccoli cut in half, one frame of film per color. The skin round the back carries the same three frames.
-async function film(body) {
-  const v = 'film', g = views[v].group, tones = [['#fff0df', '#ffbf85', '#f0924a'], ['#ecfaec', '#8fdca6', '#47b26f'], ['#e8f5ff', '#93ccf8', '#4aa0e2']];
-  const pick = i => `mix(mix(${glsl(tones[0][i])}, ${glsl(tones[1][i])}, crisp(q.x - 178.)), ${glsl(tones[2][i])}, crisp(q.x - 330.))`;
-  // Two strips of film between the frames: dark, with a row of rounded holes.
-  const strips = `float off = min(abs(q.x - 178.), abs(q.x - 330.)); vec2 h = abs(vec2(off, (fract((q.y + 12.5) / 24.) - .5) * 24.)) - vec2(3., 4.); float hole = length(max(h, 0.)) - 1.5;
-    c = mix(c, ${glsl('#5b6170')}, crisp(9. - off)); c = mix(c, ${glsl('#fffdf4')}, crisp(-hole));`;
-  const paint = {
-    Cut: flat(v, { depthFunc: 1 }, { cut: true, main: `${UNITS} vec3 pale = ${pick(0)}, mid = ${pick(1)}, dark = ${pick(2)}; vec3 c = mix(mid, dark, .85 * crisp(vCut.x)); c = mix(c, dark, .55 * crisp(vCut.y + 3.5)); c = mix(c, pale, crisp(vCut.y)); ${strips} gl_FragColor = vec4(c, 1.);` }),
-    Skin: flat(v, {}, { main: `${UNITS} vec3 mid = ${pick(1)}, dark = ${pick(2)}; vec3 c = mix(mix(dark, mid, .25), mix(dark, mid, .7), crisp(sun + .12)); c = mix(c, mid, crisp(sun - .42)); ${strips} gl_FragColor = vec4(c, 1.);` }),
-  };
-  const lining = flat(v, { side: T.BackSide, depthWrite: false }, { main: `${UNITS} gl_FragColor = vec4(${pick(2)}, 1.);` }); // behind the seam
-  // All the skin lies behind the cut, so from the front the cut goes over everything, and from behind it isn't drawn at all.
-  const ink = inkLine('#0a0d08', 1, v, true), rim = inkLine('#0a0d08', 1, v, true); rim.side = T.DoubleSide;
-  for (const m of await unpack(filmModel)) {
-    const put = (mat, order) => { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; g.add(o); };
-    if (m.name === 'Edge') put(rim, -2); else put(paint[m.name], m.name === 'Cut' ? 1 : 0);
-    if (m.name === 'Skin') { put(ink, -2); put(lining, -1); }
-  }
-  ready.add(v);
-}
 // Which scans have loaded. The rest leave the broccoli green until they arrive.
 export const ready = new Set(['skin']);
 
@@ -302,7 +281,7 @@ export async function load() {
   for (const v in views) if (v !== 'skin') { views[v].group.visible = false; g.add(views[v].group); }
   for (const m of body) for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#f28d8a')}, 1.);` }), -1], [muscle(m.name === 'Stalk'), 0]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; views.muscle.group.add(o); }
   ready.add('muscle'); sketches(body);
-  for (const scan of [bones, nerves, heart, circuit, film]) scan(body).catch(() => {}); // a scan that fails to load just stays off
+  for (const scan of [bones, nerves, heart, circuit]) scan(body).catch(() => {}); // a scan that fails to load just stays off
   return { g, eyes, body };
 }
 
