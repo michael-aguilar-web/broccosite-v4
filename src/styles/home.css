@@ -38,6 +38,10 @@
 }
 
 .home-column {
+  --title: clamp(2.625rem, min(5vw, 8svh), 4.375rem);
+  --space: clamp(0.875rem, 3.2svh, 1.875rem);
+  /* From the greeting's top to the last active link: as tall as the broccoli gets at this width (the same two numbers are in home.js). */
+  --links: calc((min(52vw, 40rem) - 0.9 * var(--title) - var(--space)) * 1.02);
   position: relative;
   display: flex;
   padding: clamp(2.25rem, 6svh, 3.75rem) 0; /* the same gap under the header's line and at the bottom */
@@ -48,8 +52,8 @@
 .home-column a { pointer-events: auto; }
 
 .home-column h1 {
-  margin: 0 0 clamp(0.875rem, 3.2svh, 1.875rem);
-  font-size: clamp(2.625rem, min(5vw, 8svh), 4.375rem);
+  margin: 0 0 var(--space);
+  font-size: var(--title);
   line-height: 1;
   letter-spacing: -0.05em;
 }
@@ -63,7 +67,7 @@
   min-height: 1.2em;
   gap: 0.42em;
   align-items: center;
-  font: 700 clamp(1.5rem, min(3.4vw, 5svh), 3.125rem)/1 'Quicksand', ui-rounded, sans-serif;
+  font: 700 clamp(1.5rem, min(var(--links) / 11.4, 5svh), 3.125rem)/1 'Quicksand', ui-rounded, sans-serif;
   letter-spacing: -0.04em;
   text-decoration: none;
   transition: opacity 200ms ease, translate 250ms ease;
@@ -72,9 +76,9 @@
 .home-links a.is-on { translate: 0.2em 0; }
 .is-scanning .home-links:not(.home-links--inactive) a:not(.is-on) { opacity: 0.4; }
 
-/* The list spreads out to fill the window's height, up to a point. */
+/* The list spreads out to fill the window's height, but never past the broccoli's foot. */
 @media (min-width: 51.26rem) {
-  .home-links:not(.home-links--inactive) { display: flex; max-height: 38rem; flex: 1 1 0; flex-direction: column; }
+  .home-links:not(.home-links--inactive) { display: flex; max-height: var(--links); flex: 1 1 0; flex-direction: column; }
   .home-links:not(.home-links--inactive) li { display: flex; flex: 1; align-items: center; }
 }
 
