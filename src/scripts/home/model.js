@@ -113,7 +113,7 @@ const MEAL = 'float meal(float s) { float d = (fract(s / 729. - uTime * .06) - .
 const BULGE = at => `${at} += normal * ${(2.2 * .0076693222).toFixed(5)} * meal(_run * 2916.);`;
 const flat = (view, opts, frag, extra = {}) => new T.ShaderMaterial({
   ...opts, uniforms: { uSpan: views[view].uSpan, ...extra },
-  vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} ${frag.run ? 'uniform float uTime; attribute float _run; varying float vRun;' : ''} ${frag.meal ? MEAL : ''} ${frag.cut ? 'attribute vec2 _cut; varying vec2 vCut;' : ''} ${frag.join ? 'attribute float _join; varying float vJoin;' : ''} ${frag.film ? 'uniform float uTime; attribute vec2 _film; varying vec2 vFilm;' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; ${frag.run ? 'vRun = _run * 2000.;' : ''} ${frag.cut ? 'vCut = _cut * 100.;' : ''} ${frag.join ? 'vJoin = _join * 100.;' : ''} ${frag.film ? 'vFilm = _film * vec2(2000., 1.);' : ''} vec3 at = position; ${frag.meal ? BULGE('at') : ''} ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
+  vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} ${frag.run ? 'uniform float uTime; attribute float _run; varying float vRun;' : ''} ${frag.meal ? MEAL : ''} ${frag.base ? 'attribute vec3 _base;' : ''} ${frag.cut ? 'attribute vec2 _cut; varying vec2 vCut;' : ''} ${frag.join ? 'attribute float _join; varying float vJoin;' : ''} ${frag.film ? 'uniform float uTime; attribute vec2 _film; varying vec2 vFilm;' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = ${frag.base ? '_base' : 'position'}; ${frag.run ? 'vRun = _run * 2000.;' : ''} ${frag.cut ? 'vCut = _cut * 100.;' : ''} ${frag.join ? 'vJoin = _join * 100.;' : ''} ${frag.film ? 'vFilm = _film * vec2(2000., 1.);' : ''} vec3 at = position; ${frag.meal ? BULGE('at') : ''} ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
   fragmentShader: `${frag.run ? 'uniform float uTime; varying float vRun;' : ''} ${frag.cut ? 'varying vec2 vCut;' : ''} ${frag.join ? 'varying float vJoin;' : ''} ${frag.film ? 'varying vec2 vFilm;' : ''} varying vec3 vN, vP, vE; varying float vNear; ${SPAN}\n float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }\n ${frag.pre ?? ''}\n void main() { ${CUT} vec3 n = normalize(vN), e = normalize(vE); float sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4))); ${frag.main}\n #include <colorspace_fragment>\n }`,
 });
 const SMILE = [[228.0,240.0],[228.2,245.5],[229.7,250.3],[232.3,254.4],[235.9,257.6],[240.0,260.0],[244.5,261.4],[249.3,261.8],[253.9,261.0],[258.2,259.1],[262.0,256.0],[265.1,251.7],[267.6,247.0],[269.8,242.5],[271.8,239.3],[274.0,238.0],[276.5,239.2],[279.3,242.4],[282.5,246.5],[286.1,250.6],[290.0,254.0],[294.3,255.8],[298.8,256.1],[303.4,255.1],[307.9,253.0],[312.0,250.0],[315.7,246.4],[318.7,242.4],[320.8,238.2],[322.0,234.0],[322.0,230.0]];
@@ -145,20 +145,57 @@ const PADS = [
   [[196,84,-128],[250,205,-167]], [[318,80,-136],[275,205,-156]], [[104,160,-132],[230,200,-173]], [[420,150,-118],[300,196,-148]], [[112,240,-132],[225,205,-173]], [[410,226,-99],[305,200,-150]], [[200,262,-128],[245,200,-171]], [[330,254,-134],[285,200,-152]],
 ];
 const GRIN = [[222.0,232.0],[221.8,237.1],[223.0,242.1],[225.2,246.6],[228.2,250.7],[232.0,254.0],[236.2,256.4],[240.8,257.8],[245.4,258.0],[249.8,256.8],[254.0,254.0],[257.7,249.7],[261.0,244.5],[264.1,239.6],[267.0,235.7],[270.0,234.0],[273.2,235.0],[276.5,238.0],[280.1,242.2],[283.9,246.5],[288.0,250.0],[292.4,251.9],[296.9,252.2],[301.4,251.1],[305.8,249.0],[310.0,246.0],[313.8,242.4],[317.0,238.3],[319.5,234.1],[321.2,229.9],[322.0,226.0]];
+// The muscles stand out from the body: each is a soft pad, highest in its middle and lowest in the groove round it.
+// swell() moves the mesh, and the paint below uses the same height to shade every pixel. Both measure s, the distance to the nearest groove.
+const RISE = { head: [11, 36], stalk: [7, 17] }; // how high a pad gets, and how far from its groove it stops rising
+const swell = (geometry, stalk) => {
+  const g = geometry.clone(), P = g.attributes.position, N = g.attributes.normal, base = new Float32Array(P.count * 3), out = new Float32Array(P.count * 3), [high, wide] = RISE[stalk ? 'stalk' : 'head'];
+  const far = new Float64Array(PADS.length), gaps = PADS.map(([m]) => PADS.map(([o]) => 8 * Math.hypot(m[0] - o[0], m[1] - o[1], m[2] - o[2])));
+  const soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < P.count; i++) {
+    const p = [P.getX(i), P.getY(i), P.getZ(i)], x = p[0] / .007669322 + 247.5007, y = -p[1] / .007669322 + 261.48485, z = p[2] / .007669322 - 5.98715; let s, k = 1;
+    if (stalk) {
+      const t = (y - 390) / 100, dx = x - (((-9.26 * t - 2.69) * t + 26.61) * t + 284.01), dz = z - ((-11.41 * t + 9.58) * t + 6.73) * t, turn = Math.atan2(dx, dz) / 6.28318 * 11 + .5, f = turn - Math.floor(turn);
+      s = Math.min(f, 1 - f) * Math.hypot(dx, dz) * 6.28318 / 11; k = soft(296, 326, y) * soft(470, 440, y);
+    } else {
+      let near = 0, sum = 0; for (let j = 0; j < PADS.length; j++) { const m = PADS[j][0], a = x - m[0], b = y - m[1], c = z - m[2]; far[j] = a * a + b * b + c * c; if (far[j] < far[near]) near = j; }
+      for (let j = 0; j < PADS.length; j++) if (j !== near) sum += Math.exp((far[near] - far[j]) / gaps[near][j]);
+      s = -4 * Math.log(sum + 1e-6); if (near === 11 || near === 12) k = .3; // the ears keep their points
+      if (z > -20) {
+        const away = Math.max(0, 60 - z) * 2, face = (Math.hypot((x - 268) / 142, (y - 212) / 64) - 1) * 64 + away, e = Math.min(Math.hypot(x - 174, y - 203), Math.hypot(x - 367, y - 190)) - 44 + away;
+        let lip = 1e6; for (let j = 0; j < GRIN.length; j++) { const a = x - GRIN[j][0], b = y - GRIN[j][1]; lip = Math.min(lip, a * a + b * b); } lip = Math.sqrt(lip) + away - 27;
+        s = lip < 0 && e > 0 ? Math.min(-lip, e) : e < 0 ? -e : face < 0 ? Math.min(-face, e, lip) : Math.min(s, face, e, lip);
+      }
+    }
+    const h = high * .007669322 * k * (1 - (1 - Math.max(0, Math.min(1, s / wide))) ** 2), n = [N.getX(i), N.getY(i), N.getZ(i)];
+    for (let j = 0; j < 3; j++) { base[i * 3 + j] = p[j]; out[i * 3 + j] = p[j] + n[j] * h; }
+  }
+  g.setAttribute('position', new T.BufferAttribute(out, 3)); g.setAttribute('_base', new T.BufferAttribute(base, 3));
+  return g;
+};
+// Lean each pixel's normal along the slope of the pads, then shade it: a dark groove, a soft shadow beside it, and a light side.
+const SHADE = ([high, wide]) => `float dome = 1. - clamp(s / ${wide}., 0., 1.), h = tall * (${high}. * (1. - dome * dome) + ridge) * .007669322;
+      vec3 px = dFdx(-vE), py = dFdy(-vE), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
+      n = normalize(abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2)); sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4)));
+      c *= mix(vec3(.93, .80, .79), vec3(1.), soft(.0, .26, sun));
+      c = mix(c, ${glsl('#ffd9cc')}, .55 * tall * soft(.7, 1., sun));
+      c = mix(c, ${glsl('#e07f79')}, .5 * soft(9., 1., s));
+      c = mix(${glsl('#d4736f')}, c, crisp(s - 1.3));`;
 const muscle = stalk => {
   const v3 = p => `vec3(${p.map(n => n.toFixed(1))})`, v2 = p => `vec2(${p.map(n => n.toFixed(1))})`, N = PADS.length;
   return flat('muscle', {}, {
-    pre: `const float FAR = 1e3;
+    base: true, pre: `const float FAR = 1e3;
       float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
       float soft(float a, float b, float x) { return smoothstep(a, b, x); }`,
-    main: `vec3 q = vP * vec3(1., -1., 1.) / .007669322 + vec3(247.5007, 261.48485, -5.98715), c, pale = ${glsl('#ffcabd')}, gap = ${glsl('#ffe6da')}, ink = ${glsl('#c9605f')};
+    main: `vec3 q = vP * vec3(1., -1., 1.) / .007669322 + vec3(247.5007, 261.48485, -5.98715), c, pale = ${glsl('#ffcabd')}, ink = ${glsl('#c9605f')};
       vec3 tone[3]; tone[0] = ${glsl('#f49a92')}; tone[1] = ${glsl('#f7aba0')}; tone[2] = ${glsl('#f28d8a')};
-      float s = FAR, line = 20.;` + (stalk ? `
+      float s = FAR, line = 20., ridge = 0., tall = 1.;` + (stalk ? `
       float t = (q.y - 390.) / 100., cx = ((-9.26 * t - 2.69) * t + 26.61) * t + 284.01, cz = ((-11.41 * t + 9.58) * t + 6.73) * t, turn = atan(q.x - cx, q.z - cz) / 6.28318 * 11. + .5, id = floor(turn), f = fract(turn);
       float wide = length(vec2(q.x - cx, q.z - cz)) * 6.28318 / 11.;
       s = min(f, 1. - f) * wide; int k = int(mod(id + 11., 11.)); c = tone[k - 3 * (k / 3)];
       float fibre = soft(.2, .45, cos((f - .5) * 12.56637 + 3.14159)) * soft(3., 9., s) * soft(296., 318., q.y) * soft(462., 444., q.y);
-      c = mix(c, pale, .75 * fibre);
+      ridge = (.5 - .5 * cos((f - .5) * 12.56637)) * soft(3., 9., s); tall = soft(296., 326., q.y) * soft(470., 440., q.y);
+      c = mix(c, pale, .45 * fibre); c = mix(c, ${glsl('#d4736f')}, .85 * soft(350., 304., q.y));
       c = mix(c, ${glsl('#fff1e6')}, crisp(q.y - 468. - 5. * cos((f - .5) * 6.28318)));
       s = max(s, (q.y - 466.));` : `
       vec3 mid[${N}], root[${N}]; ${PADS.map(([m, r], i) => `mid[${i}] = ${v3(m)}; root[${i}] = ${v3(r)};`).join(' ')}
@@ -168,20 +205,19 @@ const muscle = stalk => {
       s = -4. * log(sum + 1e-6);
       c = k - 3 * (k / 3) == 0 ? tone[0] : k - 3 * (k / 3) == 1 ? tone[1] : tone[2];
       vec3 up = normalize((M + R) * .5 - vec3(262., 190., -5.)), a = normalize(M - R), b = cross(up, a), d = q - R; float turn = atan(dot(d, b), dot(d, a)), rows = k == 11 || k == 12 ? 13. : 22.;
-      float fibre = soft(.3, .6, cos(turn * rows)) * soft(k == 11 || k == 12 ? 20. : 30., k == 11 || k == 12 ? 34. : 54., length(d));
+      float strip = soft(k == 11 || k == 12 ? 20. : 30., k == 11 || k == 12 ? 34. : 54., length(d)), fibre = soft(.1, .6, cos(turn * rows)) * strip; ridge = (.5 + .5 * cos(turn * rows)) * strip;
       if (q.z > -20.) { // the face: a calm pad, a ring round each closed eye, and the smile
         vec2 p = q.xy; float away = max(0., 60. - q.z) * 2., face = (length((p - vec2(268., 212.)) / vec2(142., 64.)) - 1.) * 64. + away, e1 = length(p - vec2(174., 203.)), e2 = length(p - vec2(367., 190.)), e = min(e1, e2) - 44. + away, lip = FAR;
         ${GRIN.slice(1).map((g, i) => `lip = min(lip, seg(p, ${v2(GRIN[i])}, ${v2(g)}));`).join(' ')}
         line = min(line, lip); lip += away - 27.;
-        if (lip < 0. && e > 0.) { c = ${glsl('#f59c95')}; fibre = 0.; s = min(-lip, e); }
-        else if (e < 0.) { c = ${glsl('#f7a49a')}; s = -e; fibre = soft(.3, .55, cos(min(e1, e2) / 11.5 * 6.28318)) * soft(9., 13., min(e1, e2)); }
-        else if (face < 0.) { c = ${glsl('#f9b8ab')}; fibre = 0.; s = min(-face, min(e, lip)); }
+        if (lip < 0. && e > 0.) { c = ${glsl('#f59c95')}; fibre = ridge = 0.; s = min(-lip, e); }
+        else if (e < 0.) { c = ${glsl('#f7a49a')}; s = -e; float ring = min(e1, e2), in1 = soft(9., 16., ring); fibre = soft(.1, .6, cos(ring / 11.5 * 6.28318)) * in1; ridge = (.5 + .5 * cos(ring / 11.5 * 6.28318)) * in1; }
+        else if (face < 0.) { c = ${glsl('#f9b8ab')}; fibre = ridge = 0.; s = min(-face, min(e, lip)); }
         else s = min(s, min(face, min(e, lip)));
         ${[[160, 204, 188, 204], [353, 191, 381, 191]].map(([x, y, X]) => `for (float i = 0.; i < 6.; i++) { float u = i / 6., w = (i + 1.) / 6.; line = min(line, seg(p, vec2(mix(${x}., ${X}., u), ${y}. + 20. * u * (1. - u)), vec2(mix(${x}., ${X}., w), ${y}. + 20. * w * (1. - w)))); }`).join(' ')}
       }
-      c = mix(c, pale, .75 * fibre * soft(3., 10., s));`) + `
-      c = mix(gap, c, crisp(s - 2.1));
-      c *= mix(vec3(.93, .80, .79), vec3(1.), crisp(sun + .02));
+      ridge *= soft(3., 14., s); if (k == 11 || k == 12) tall = .3; c = mix(c, pale, .45 * fibre * soft(3., 14., s));`) + `
+      ${SHADE(RISE[stalk ? 'stalk' : 'head'])}
       c = mix(c, ink, crisp(3.2 - line));
       gl_FragColor = vec4(c, 1.);`,
   });
@@ -392,12 +428,15 @@ export async function load() {
   const ground = floorShadow(-1.83, 2.8); ground.position.x = .3; g.add(ground);
   const body = meshes.filter(m => !/Eye|Mouth/.test(m.name));
   for (const v in views) if (v !== 'skin') { views[v].group.visible = false; g.add(views[v].group); }
-  for (const m of body) for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#f28d8a')}, 1.);` }), -1], [muscle(m.name === 'Stalk'), 0]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; views.muscle.group.add(o); }
   return { g, eyes, body };
 }
 
+function muscles(body) {
+  for (const m of body) { const stalk = m.name === 'Stalk', shape = swell(m.geometry, stalk); for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#f28d8a')}, 1.);` }), -1], [muscle(stalk), 0]]) { const o = new T.Mesh(shape, mat); o.renderOrder = order; views.muscle.group.add(o); } }
+}
+
 // The other scans load after the broccoli is on the page, in the order of the links, two at a time.
-const SCANS = [[['circuit'], circuit], [['nerves'], nerves], [['muscle'], () => {}], [['xray', 'fossil'], bones], [['lungs'], lungs], [['heart'], heart], [['film'], film], [['digestion'], digestion]];
+const SCANS = [[['circuit'], circuit], [['nerves'], nerves], [['muscle'], muscles], [['xray', 'fossil'], bones], [['lungs'], lungs], [['heart'], heart], [['film'], film], [['digestion'], digestion]];
 // warm() gets a scan's shaders ready, so that the page doesn't stutter the first time the scan shows.
 export async function loadScans(body, warm) {
   const next = async () => {
