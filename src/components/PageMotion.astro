@@ -1,5 +1,5 @@
 ---
-// How one page turns into the next: the old title's letters roll up and away, and the new title's roll in behind them. Inline, because the browser needs the rule and the names before the new page's first frame.
+// How one page turns into the next: the old title's letters roll up and away, and the new title's roll in behind them. Between a list and a page with a button back to it, the page slides sideways instead. Inline, because the browser needs the rule and the names before the new page's first frame.
 ---
 
 {/* The first frame waits for the whole page, or parts of it would pop in during the transition. */}
@@ -7,6 +7,8 @@
 <script is:inline>
   (() => {
     const IN_OUT = 'cubic-bezier(0.65, 0, 0.35, 1)', SETTLE = 'cubic-bezier(0.45, 0, 0.15, 1)';
+    // A slide is one move over two pages: the old page speeds up, and the new one slows down.
+    const SPEED_UP = 'cubic-bezier(0.5, 0, 0.9, 0.6)', SLOW_DOWN = 'cubic-bezier(0.1, 0.6, 0.2, 1)';
     // Every page change keeps the same beat, counted in ms: the old page clears out until GO, and the new one comes in at ENTER.
     const GO = 150, ENTER = 240;
     const now = () => performance.timeOrigin + performance.now();
@@ -58,7 +60,20 @@
     // Spreads `total` ms over a list, so a long title takes as long as a short one.
     const spread = (list, total) => (i) => list.length > 1 ? (i / (list.length - 1)) * total : 0;
 
-    const remember = (time) => { try { sessionStorage.leftAt = time; } catch {} };
+    const remember = (time) => { try { sessionStorage.leftAt = time; sessionStorage.leftPage = location.pathname; } catch {} };
+    const recall = (name) => { try { return sessionStorage[name]; } catch {} };
+
+    // Between a list and a page that has a button back to it, the page slides: 1 going in, -1 coming back out. Everywhere else (0) the title rolls.
+    const wayTo = (from, to) => {
+      if (!/^\/(braindump|games|cool-stuff)\//.test(from)) return 0;
+      return to.startsWith(from) ? 1 : from.startsWith(to) && to !== '/' ? -1 : 0;
+    };
+    // How far, in px. Shorter on phones, so nothing touches the edge while it shows.
+    const far = () => 48 * Math.min(1, innerWidth / 1000);
+    const aside = (px) => {
+      const { style } = document.documentElement; style.overflowX = 'clip'; cleanup.push(() => { style.overflowX = ''; });
+      return { translate: `${px}px 0` };
+    };
     let trip = 0, headed = '', leaving = false;
     const stay = () => { trip++; headed = ''; leaving = false; clean(); };
     const after = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -103,8 +118,12 @@
       // This page clears out right on the click. The next one is usually there by then.
       leaving = true; remember(now());
       const page = fetchPage(to).catch(() => {});
-      parts.forEach((el) => leave(el, { opacity: 0 }, { duration: 150 }));
-      if (h1 && isSeen(h1)) {
+      const way = wayTo(location.pathname, to.pathname);
+      if (way) {
+        const off = aside(way * far() * -0.5);
+        for (const el of h1 ? [h1, ...parts] : parts) leave(el, { ...off, opacity: 0 }, { duration: 150, easing: SPEED_UP });
+      } else parts.forEach((el) => leave(el, { opacity: 0 }, { duration: 150 }));
+      if (!way && h1 && isSeen(h1)) {
         const { letters, undo } = split(h1), at = spread(letters, 32); cleanup.push(undo);
         letters.forEach((l, i) => leave(l, { transform: 'translateY(-0.28em)', opacity: 0 }, { duration: 128, delay: at(i) }));
       }
@@ -123,14 +142,17 @@
     });
 
     addEventListener('pageswap', (e) => {
-      if (leaving) { (e.viewTransition?.finished ?? Promise.resolve()).finally(stay); return; }
+      const { viewTransition } = e, over = viewTransition?.finished.catch(() => {}) ?? Promise.resolve();
+      viewTransition?.ready.catch(() => {}); // a skipped transition isn't an error
+      if (leaving) { over.then(stay); return; }
       // The back button gives no warning, so there the letters roll out as pictures while the pages cross, and the new page comes in sooner.
       remember(now() - 144);
-      const h1 = document.querySelector('main h1');
-      if (!e.viewTransition || !h1 || !isSeen(h1)) return;
+      const to = e.activation?.entry?.url, main = document.querySelector('main'), h1 = document.querySelector('main h1');
+      if (viewTransition && main && to && wayTo(location.pathname, new URL(to).pathname)) { main.style.viewTransitionName = 'page'; over.then(() => { main.style.viewTransitionName = ''; }); return; }
+      if (!viewTransition || !h1 || !isSeen(h1)) return;
       const { letters, undo } = split(h1); cleanup.push(undo);
       letters.slice(0, 48).forEach((l, i) => { l.style.viewTransitionName = `letter-${i}`; l.style.viewTransitionClass = 'letter'; });
-      e.viewTransition.finished.finally(clean);
+      over.then(clean);
     });
 
     addEventListener('pagereveal', (e) => {
@@ -138,11 +160,14 @@
       if (!e.viewTransition || !document.querySelector('main')) return;
       const h1 = document.querySelector('main h1'), mine = [];
       // Things show up a little sooner than they settle, so the page isn't empty for long.
-      const enter = (el, from, to, options) => mine.push(el.animate([{ opacity: 0, offset: 0, easing: 'ease-in-out' }, { ...from, offset: 0, easing: SETTLE }, { opacity: 1, offset: 0.6 }, { opacity: 1, ...to, offset: 1 }], { fill: 'both', ...options }));
+      const enter = (el, from, to, options, fade = 'ease-in-out', settle = SETTLE) => mine.push(el.animate([{ opacity: 0, offset: 0, easing: fade }, { ...from, offset: 0, easing: settle }, { opacity: 1, offset: 0.6 }, { opacity: 1, ...to, offset: 1 }], { fill: 'both', ...options }));
+
+      const way = wayTo(recall('leftPage') ?? '', location.pathname);
+      document.documentElement.style.setProperty('--slide-out', `${way * far() * -0.5}px`);
 
       // The new title rolls in, one letter after another.
       let fit = () => {};
-      if (h1) {
+      if (h1 && !way) {
         const title = split(h1), at = spread(title.letters, 112);
         cleanup.push(title.undo); fit = title.fit;
         title.letters.forEach((l, i) => enter(l, { transform: 'translateY(0.28em)' }, { transform: 'translateY(0)' }, { duration: 368, delay: at(i) }));
@@ -152,7 +177,10 @@
       const under = h1 ? h1.getBoundingClientRect().bottom + 24 : -Infinity;
       const waits = (el) => el.getBoundingClientRect().top < under && h1.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
       const parts = partsOf(h1), at = spread(parts, 112);
-      parts.forEach((el, i) => enter(el, { translate: '0 24px' }, { translate: '0 0' }, { duration: 448, delay: waits(el) ? 112 : at(i), fill: 'backwards' }));
+      if (way) {
+        const from = aside(way * far());
+        for (const el of h1 ? [h1, ...parts] : parts) enter(el, from, { translate: '0 0' }, { duration: 520, fill: 'backwards' }, 'ease-out', SLOW_DOWN);
+      } else parts.forEach((el, i) => enter(el, { translate: '0 24px' }, { translate: '0 0' }, { duration: 448, delay: waits(el) ? 112 : at(i), fill: 'backwards' }));
 
       // A picture that isn't here yet fades in when it is.
       for (const img of document.querySelectorAll('main img')) {
@@ -163,13 +191,14 @@
 
       // The new page waits for its moment, and for its fonts, so the letters don't change halfway.
       const loaded = Promise.race([document.fonts.ready, after(300)]);
-      let leftAt = now(); try { leftAt = +sessionStorage.leftAt || leftAt; } catch {}
+      const leftAt = +recall('leftAt') || now();
       e.viewTransition.ready.then(() => {
         const all = document.getAnimations().filter((a) => mine.includes(a) || a.effect?.pseudoElement?.startsWith('::view-transition'));
         const out = all.filter((a) => a.effect.pseudoElement?.startsWith('::view-transition-old(letter-')), at = spread(out, 40);
         for (const a of out) a.effect.updateTiming({ delay: at(+a.effect.pseudoElement.match(/\d+/)[0]) });
-        const wait = all.filter((a) => !out.includes(a)); wait.forEach((a) => a.pause());
-        Promise.all([loaded, after(leftAt + ENTER - now())]).then(() => { fit(); wait.forEach((a) => a.play()); });
+        const wait = all.filter((a) => !out.includes(a) && a.effect.pseudoElement !== '::view-transition-old(page)'); wait.forEach((a) => a.pause());
+        const old = all.some((a) => a.effect.pseudoElement === '::view-transition-old(page)') ? 110 : 0; // it's still leaving
+        Promise.all([loaded, after(Math.max(old, leftAt + ENTER - now()))]).then(() => { fit(); wait.forEach((a) => a.play()); });
       }, () => {});
 
       // The browser's own part ends before the last letters land, so tidy up only once everything is still.
@@ -200,6 +229,10 @@
   ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
   ::view-transition-new(root) { animation: page-in 128ms ease-out both; mix-blend-mode: normal; }
   @keyframes page-in { from { opacity: 0; } }
+  /* The browser's back button: the old page leaves as one picture. */
+  ::view-transition-group(page) { z-index: 1; animation: none; }
+  ::view-transition-old(page) { animation: slide-out 150ms cubic-bezier(0.5, 0, 0.9, 0.6) both; mix-blend-mode: normal; }
+  @keyframes slide-out { to { translate: var(--slide-out) 0; opacity: 0; } }
 
   .page-wait { position: fixed; left: 50%; top: 40%; width: 5rem; margin-left: -2.5rem; pointer-events: none; }
   .page-wait img { display: block; width: 100%; transform-origin: 50% 100%; }
