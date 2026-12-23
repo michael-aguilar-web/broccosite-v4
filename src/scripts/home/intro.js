@@ -1,9 +1,12 @@
 // While the broccoli loads, an ink drawing of it stands in its place. The drawing then bounces once and fills with color.
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-// [width, height, when]: crouch, stretch, settle.
-const BOUNCE = [[1, 1, 0], [1.09, .89, .2], [.945, 1.06, .44], [1.035, .965, .65], [.988, 1.014, .83], [1, 1, 1]], LENGTH = 1050;
-const COLOR = [.1, .56]; // the part of the bounce when the color comes in
+// A quick crouch, then let go: a spring that swings at one steady, fast beat and dies down by itself. Times are in milliseconds.
+const CROUCH = { depth: .15, time: 110 }, BEAT = 235, CALM = 165, LENGTH = 640;
+const height = ms => ms < CROUCH.time ? 1 - CROUCH.depth * Math.sin(ms / CROUCH.time * Math.PI / 2)
+  : 1 - CROUCH.depth * Math.exp((CROUCH.time - ms) / CALM) * Math.cos((ms - CROUCH.time) / BEAT * Math.PI * 2);
+const BOUNCE = Array.from({ length: 65 }, (_, k) => { const y = k < 64 ? height(k / 64 * LENGTH) : 1; return { scale: `${1 - (y - 1) * .75} ${y}` }; });
+const COLOR = { delay: 50, duration: 290, easing: 'ease-in-out', fill: 'both' };
 
 // Shows the drawing, and returns a function to call with the loaded broccoli.
 export function intro(box, canvas, place) {
@@ -22,10 +25,9 @@ export function intro(box, canvas, place) {
     if (!calm.matches) {
       // Resizing past the phone width swaps the drawings and cancels these, which is fine.
       await Promise.all([...box.querySelectorAll('.line, .mouth')].flatMap(o => o.getAnimations()).map(a => a.finished.catch(() => {})));
-      const fade = { duration: LENGTH * (COLOR[1] - COLOR[0]), delay: LENGTH * COLOR[0], easing: 'ease-in-out', fill: 'both' };
-      canvas.animate({ opacity: [0, 1] }, fade); box.classList.add('is-leaving');
+      canvas.animate({ opacity: [0, 1] }, COLOR); box.classList.add('is-leaving');
       // Both move as one, and the ink stays on top until the color is all there.
-      await figure.animate(BOUNCE.map(([x, y, offset]) => ({ scale: `${x} ${y}`, offset, easing: 'ease-in-out' })), LENGTH).finished;
+      await figure.animate(BOUNCE, LENGTH).finished;
     }
     canvas.classList.add('is-ready'); for (const a of canvas.getAnimations()) a.cancel();
     watch.disconnect(); box.remove(); scene.start();

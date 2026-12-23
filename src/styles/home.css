@@ -121,7 +121,7 @@
 .home-intro svg:last-child { display: none; }
 @media (max-width: 51.25rem) { .home-intro svg:first-child { display: none; } .home-intro svg:last-child { display: block; } }
 /* The broccoli has its own shadow and no line under its head, so these leave as the color comes. */
-.home-intro::before, .home-intro .chin { transition: opacity 480ms 105ms ease-in-out; }
+.home-intro::before, .home-intro .chin { transition: opacity 290ms 50ms ease-in-out; }
 .home-intro.is-leaving::before, .home-intro.is-leaving .chin { opacity: 0; }
 .home-intro .line { fill: none; stroke: #0a0d08; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1 1.1; animation: home-draw 650ms ease-in-out both; }
 .home-intro .chin { animation-duration: 300ms; animation-delay: 380ms; }
