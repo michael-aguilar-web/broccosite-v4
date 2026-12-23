@@ -237,8 +237,6 @@ p { text-wrap: wrap; }
   font-size: 0.82rem;
 }
 
-.site-footer-image { font-size: 2.5rem; line-height: 1; }
-
 @media (max-width: 44rem) {
   .site-header { min-height: 4.5rem; }
   .desktop-header-nav { display: none; }

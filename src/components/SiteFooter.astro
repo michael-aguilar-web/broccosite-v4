@@ -1,3 +1,8 @@
+---
+import { Image } from 'astro:assets';
+import broccoFlush from '../assets/broccoflush.png';
+---
+
 <footer class="site-footer">
-  <span class="site-footer-image" aria-hidden="true">🥦</span>
+  <Image src={broccoFlush} alt="" width={48} height={48} layout="fixed" densities={[1, 2]} />
 </footer>
