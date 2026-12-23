@@ -190,7 +190,7 @@ const part = (view, dim, lit, sink = 0, extra = '', pose, uniforms, join, motion
 // The folds of the brain, from the sketch.
 const FOLDS = [[[262.0,63.1],[262.0,155.3]],[[208.2,75.9],[214.6,76.7],[219.8,78.7],[223.3,82.3],[225.4,87.4],[226.2,93.8]],[[187.8,116.9],[194.7,119.1],[200.8,119.3],[206.4,117.8],[211.6,114.4],[215.9,109.2]],[[223.6,150.2],[224.2,144.5],[226.0,139.9],[229.1,136.3],[233.5,133.8],[239.0,132.2]],[[241.5,86.2],[240.2,92.8],[240.8,98.4],[242.8,103.1],[246.4,106.6],[251.8,109.2]],[[198.0,132.2],[205.7,134.5],[211.7,137.9],[215.9,142.5]],[[315.8,75.9],[309.4,76.7],[304.2,78.7],[300.7,82.3],[298.6,87.4],[297.8,93.8]],[[336.2,116.9],[329.3,119.1],[323.2,119.3],[317.6,117.8],[312.4,114.4],[308.1,109.2]],[[300.4,150.2],[299.8,144.5],[298.0,139.9],[294.9,136.3],[290.5,133.8],[285.0,132.2]],[[282.5,86.2],[283.8,92.8],[283.2,98.4],[281.2,103.1],[277.6,106.6],[272.2,109.2]],[[326.0,132.2],[318.3,134.5],[312.3,137.9],[308.1,142.5]]];
 // The eyes glance about: each pupil turns around the middle of its own eyeball.
-const look = { uLook: { value: new T.Vector2() }, uEyes: { value: [V(), V()] } };
+export const look = { uLook: { value: new T.Vector2() }, uEyes: { value: [V(), V()] } };
 const GLANCE = `vec3 mid = position.x < .15 ? uEyes[0] : uEyes[1], d = position - mid; float a = uLook.x, b = uLook.y;
   d.yz = vec2(d.y * cos(b) + d.z * sin(b), d.z * cos(b) - d.y * sin(b)); d.xz = vec2(d.x * cos(a) + d.z * sin(a), d.z * cos(a) - d.x * sin(a)); at = mid + d;`;
 let gaze = [0, 0], glance = 1;
@@ -371,6 +371,42 @@ const bubbles = v => {
 
 // Which scans have loaded. The rest leave the broccoli green until they arrive.
 export const ready = new Set(['skin']);
+
+// Easter egg: spin the broccoli a lot and it gets dizzy. Its eyes turn into swirls and stars circle above its head.
+export const daze = { uSwirl: { value: 0 }, uSpan: { value: new T.Vector2(-1e6, 1e6) } }; // the stars show over every view, so they're never cut
+// One swirl per eye, drawn flat on the way the eye faces. turn: 1 or -1, so the two mirror each other.
+const swirl = (mid, face, size, turn) => {
+  const x = V(0, 1, 0).cross(face).normalize(), y = V().crossVectors(face, x), vec = v => `vec3(${v.toArray().map(n => n.toFixed(4))})`;
+  return flat('skin', {}, { pre: 'uniform float uSwirl;', main: `vec3 d = vP - ${vec(mid)}; vec2 p = vec2(dot(d, ${vec(x)}), dot(d, ${vec(y)})) / ${size.toFixed(4)};
+    float r = length(p), soft = max(fwidth(r), 1e-4), arm = abs(fract(r * 2.05 + ${turn.toFixed(1)} * atan(p.y, p.x) / 6.28318 - uSwirl) - .5) / 2.05;
+    float a = .092 - arm, b = r - .87, h = max(.09 - abs(a - b), 0.) / .09, line = clamp((max(a, b) + h * h * .0225) / soft + .5, 0., 1.); // the arm flows into the rim
+    gl_FragColor = vec4(mix(${glsl('#fbfff0')}, ${glsl('#0a0d08')}, line), 1.);` }, { uSwirl: daze.uSwirl });
+};
+// A puffy five-pointed star with soft tips.
+function starShape() {
+  const n = 60, rings = 6, at = [], tri = [], fifth = Math.PI / 5;
+  const edge = a => { const b = Math.hypot(a - 2 * fifth * Math.round(a / fifth / 2), .1); return 1.13 * .56 * Math.sin(fifth) / (1.13 * Math.sin(b) + .56 * Math.sin(Math.max(0, fifth - b))); };
+  for (const s of [1, -1]) for (let k = 0; k <= rings; k++) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, u = k / rings, w = Math.sin(u * Math.PI / 2), l = edge(a) * w; at.push(Math.sin(a) * l, Math.cos(a) * l, s * .42 * Math.cos(u * Math.PI / 2)); }
+  for (const s of [0, 1]) for (let k = 0; k < rings; k++) for (let i = 0; i < n; i++) { const o = s * (rings + 1) * n, a = o + k * n + i, b = o + k * n + (i + 1) % n, c = a + n, d = b + n; tri.push(...(s ? [a, c, b, b, c, d] : [a, b, c, b, d, c])); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(at), 3)); g.setIndex(tri); g.computeVertexNormals();
+  const p = g.attributes.position, m = g.attributes.normal, q = V(); // both halves share one smooth rim
+  for (let i = 0; i < n; i++) { const f = rings * n + i, b = f + (rings + 1) * n; q.set(m.getX(f) + m.getX(b), m.getY(f) + m.getY(b), 0).normalize(); m.setXYZ(f, q.x, q.y, q.z); m.setXYZ(b, q.x, q.y, q.z); m.setXYZ(i, 0, 0, 1); m.setXYZ(i + (rings + 1) * n, 0, 0, -1); }
+  return g;
+}
+function starRing() {
+  const ring = new T.Group(), shape = starShape(), ink = inkLine('#0a0d08', .8);
+  const gold = flat('skin', {}, { main: `vec3 c = mix(${glsl('#f7b52c')}, ${glsl('#ffdd4a')}, crisp(sun - .12)); c = mix(c, ${glsl('#fff7c2')}, crisp(sun - .93)); gl_FragColor = vec4(c, 1.);` }, { uSpan: daze.uSpan });
+  for (let i = 0; i < 5; i++) { const s = new T.Group(); s.add(new T.Mesh(shape, gold), new T.Mesh(shape, ink)); s.userData.size = [.2, .14, .18, .13, .17][i]; ring.add(s); }
+  ring.visible = false; return ring;
+}
+// Gives each eye a hidden swirl next to it, and returns the ring of stars. Added after the broccoli shows, so the first load doesn't wait for it.
+export function dizziness(eyes) {
+  for (const eye of eyes) {
+    const [plain] = eye.children, left = eye.position.x < .1, face = V(left ? -.2 : .3, -.06, 1).normalize();
+    const dizzy = new T.Mesh(plain.geometry, swirl(eye.position, face, .176, left ? 1 : -1)); dizzy.position.copy(plain.position); dizzy.visible = false; eye.add(dizzy);
+  }
+  return starRing();
+}
 
 export async function load() {
   const g = new T.Group(), meshes = await unpack(broccoliModel), eyes = [];

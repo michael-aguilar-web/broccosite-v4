@@ -16,7 +16,7 @@ function choose(link) {
   line.style.background = link?.dataset.color ?? '#2c7a06';
   scene?.show(link?.dataset.view ?? 'skin');
 }
-const stop = () => clearInterval(timer);
+const stop = () => { clearInterval(timer); timer = null; };
 
 // One countdown does it all: the broccoli turns back to the front at its normal size, and goes green again once you've left its link.
 const rest = () => { scene?.recenter(); if (lingering) choose(null); };
@@ -24,6 +24,8 @@ const wait = () => { clearTimeout(resting); if (!held) resting = setTimeout(rest
 const leave = () => { lingering = true; wait(); };
 // Holding the broccoli pauses the countdown, and letting go starts it over.
 const onhands = holding => { held = holding; wait(); };
+// Only the green broccoli has swirls for eyes, so a phone's walk through the scans waits while it's dizzy.
+let dizzy = false; const ondizzy = is => { dizzy = is; if (is && timer) choose(null); };
 
 for (const link of links) {
   const enter = () => { stop(); lingering = false; choose(link); };
@@ -54,10 +56,10 @@ const next = () => { stop(); choose(tour[tour.indexOf(on) + 1] ?? null); if (!no
 
 // The links work before any of this arrives, so the 3D code loads on its own.
 import('./scene.js').then(async ({ broccoli }) => {
-  const made = await broccoli(canvas, { place, onscan, onhands, ontap: next });
+  const made = await broccoli(canvas, { place, onscan, onhands, ontap: next, ondizzy });
   if (!made) return;
   await introducing(made); scene = made;
   if (on) scene.show(on.dataset.view);
   // Nothing can hover on a phone, so there it walks through the scans until someone touches a link.
-  else if (noHover.matches && !calm.matches) timer = setInterval(() => { const k = tour.indexOf(on) + 1, link = [...tour.slice(k), ...tour.slice(0, k)].find(a => scene.has(a.dataset.view)); if (link) choose(link); }, 2600);
+  else if (noHover.matches && !calm.matches) timer = setInterval(() => { if (dizzy) return; const k = tour.indexOf(on) + 1, link = [...tour.slice(k), ...tour.slice(0, k)].find(a => scene.has(a.dataset.view)); if (link) choose(link); }, 2600);
 }).catch(() => { canvas.hidden = true; });
