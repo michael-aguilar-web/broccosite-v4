@@ -5,14 +5,14 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import broccoliModel from '../../assets/home/broccoli.glb?url';
 import skeletonModel from '../../assets/home/skeleton.glb?url';
 import nervesModel from '../../assets/home/nerves.glb?url';
+import heartModel from '../../assets/home/heart.glb?url';
 import circuitModel from '../../assets/home/circuit.glb?url';
-import heart from '../../assets/home/scan-heart.webp?url';
 import lungs from '../../assets/home/scan-lungs.webp?url';
 import heat from '../../assets/home/scan-heat.webp?url';
 import film from '../../assets/home/scan-film.webp?url';
 
 // Scans that aren't modelled yet: a flat drawing, projected onto the front of the model.
-const SKETCH = { heart, lungs, heat, film };
+const SKETCH = { lungs, heat, film };
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const floorShadow = (y, w) => {
@@ -25,7 +25,7 @@ const floorShadow = (y, w) => {
 };
 
 // Each view is drawn only between two heights on the screen, so one can sweep in over another.
-export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'muscle', 'circuit', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
+export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'muscle', 'circuit', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
 const SPAN = 'uniform vec2 uSpan;', CUT = 'if (gl_FragCoord.y < uSpan.x || gl_FragCoord.y >= uSpan.y) discard;';
 // How wide the ink line is, as a share of the canvas.
 export const ink = { uPx: { value: new T.Vector2(1, 1) } };
@@ -78,6 +78,7 @@ const inkLine = (color = '#0a0d08', width = 1, view, under = false) => {
 const LOOK = {
   xray: { wall: ['#1d4d78', '#2c6494'], glass: '#a9def7', bone: ['#c3deef', '#f7fcff'], line: '#5fa3cf', hole: '#234d78' },
   nerves: { wall: ['#3f4499', '#5157b3'], glass: '#a9b2f5', line: '#3a3f92' },
+  heart: { wall: ['#ffd3cd', '#ffe8e2'], glass: '#fffaf6', line: '#e0696d' },
   fossil: { wall: ['#c4aa7c', '#dcc79f'], glass: '#fff3d6', bone: ['#e2cfa6', '#fdf6e4'], line: '#a98f61', hole: '#866c43' },
 };
 export const clock = { value: 0 }; // seconds, for the scans that move
@@ -220,6 +221,22 @@ async function nerves(body) {
   ready.add(v);
 }
 const UNITS = 'vec3 q = vP * vec3(1., -1., 1.) / .007669322 + vec3(247.5007, 261.48485, -5.98715);';
+// Heart and vessels. The heart and its stumps swell together around the heart's middle: lub-dub, then a rest.
+const beating = [];
+export const beat = t => { const p = (t * 1.05) % 1, bump = (at, w) => Math.exp(-(((p - at) / w) ** 2)), s = 1 + .075 * bump(.12, .06) + .04 * bump(.32, .07); for (const [o, mid] of beating) { o.scale.setScalar(s); o.position.copy(mid).multiplyScalar(1 - s); } };
+async function heart(body) {
+  const v = 'heart', add = shell(body, v, ['.0', '.3']);
+  const arc = [...Array(9)].map((_, i) => { const w = Math.PI * (1.02 + i * .055); return [268 + 17 * Math.cos(w), 361 + 17 * Math.sin(w)]; });
+  const shine = `${UNITS} if (q.z > 20.) { float line = 9.; ${lines([arc])} c = mix(c, vec3(1., .95, .95), crisp(2.9 - line)); }`;
+  const paint = {
+    Heart: [part(v, '#f0697a', '#ff7f8a', 0, shine), inkLine('#b8475a', .8, v)], HeartArtery: [part(v, '#ef7a80', '#ff8f96'), inkLine('#b8475a', .8, v)], HeartVein: [part(v, '#7c9ce6', '#94b1f5'), inkLine('#b8475a', .8, v)],
+    Arteries: [part(v, '#f48486', '#ff9a98', .6), inkLine('#e0696d', .4, v)], Veins: [part(v, '#93aeea', '#a9c0f7', .6), inkLine('#7f9be0', .4, v)],
+  };
+  const parts = await unpack(heartModel), mid = parts.find(m => m.name === 'Heart').geometry; mid.computeBoundingBox();
+  const c = mid.boundingBox.getCenter(V());
+  for (const m of parts) { const made = add(m.geometry, ...paint[m.name]); if (/^Heart/.test(m.name)) for (const o of made) beating.push([o, c]); }
+  ready.add(v);
+}
 const lines = (pts, to = 'line') => pts.flatMap(l => l.slice(1).map((q, i) => `${to} = min(${to}, seg(q.xy, vec2(${l[i].map(n => n.toFixed(1))}), vec2(${q.map(n => n.toFixed(1))})));`)).join(' ');
 const curve = (x, y, s, pts = SMILE) => [pts.map(([a, b]) => [x + (a - 275) * s, y + (b - 246) * s])];
 
@@ -227,13 +244,13 @@ const curve = (x, y, s, pts = SMILE) => [pts.map(([a, b]) => [x + (a - 275) * s,
 async function circuit(body) {
   const v = 'circuit', g = views[v].group, both = { side: 2 }, edge = inkLine('#0a0d08', 1, v, true);
   const board = flat(v, {}, { main: `vec3 c = mix(mix(${glsl('#2a8261')}, ${glsl('#38a07a')}, crisp(sun + .12)), ${glsl('#45b58c')}, crisp(sun - .42)); gl_FragColor = vec4(c, 1.);` });
-  const solid = (dim, lit, extra = '', more = {}, uniforms) => flat(v, both, { ...more, pre: SEG, main: `${more.flat ? 'n = normalize(cross(dFdx(vE), dFdy(vE))); sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4)));' : ''} if (dot(n, e) < 0.) { n = -n; sun = -sun; } vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, ${more.flat ? 'smoothstep(-.1, .75, sun)' : 'crisp(sun - .1)'}); ${extra} gl_FragColor = vec4(c, 1.);` }, uniforms);
+  const solid = (dim, lit, extra = '', more = {}, uniforms) => flat(v, both, { ...more, pre: SEG, main: `${more.flat ? 'n = normalize(cross(dFdx(vE), dFdy(vE))); sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4)));' : ''} if (dot(n, e) < 0.) { n = -n; sun = -sun; } vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, ${more.flat || more.soft ? 'smoothstep(-.1, .75, sun)' : 'crisp(sun - .1)'}); ${extra} gl_FragColor = vec4(c, 1.);` }, uniforms);
   for (const m of body) for (const [mat, order] of [[edge, -2], [flat(v, { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#2a8261')}, 1.);` }), -1], [board, 0]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; g.add(o); }
   const face = `${UNITS} if (q.z > 60. && q.y < 260.) { float line = 9.; ${lines(curve(273, 212, .42))} float eyes = min(length(q.xy - vec2(246., 194.)), length(q.xy - vec2(300., 194.))) - 7.; c = mix(c, ${glsl('#a6efc6')}, max(crisp(2.9 - line), crisp(-eyes))); }
     else if (q.z > 60.) { float line = min(seg(q.xy, vec2(262., 378.), vec2(304., 378.)), seg(q.xy, vec2(262., 392.), vec2(292., 392.))); c = mix(c, ${glsl('#6fbf98')}, crisp(2.6 - line)); }`;
   const paint = {
     Traces: solid('#7fd3a8', '#a9f0c8', `float beat = fract(uTime * .32 - vRun / 520.); c = mix(c, ${glsl('#fbffe0')}, smoothstep(.80, .97, beat) * smoothstep(1., .985, beat));`, { run: true }, { uTime: clock }),
-    Pads: solid('#dda92f', '#ffd45e'), Holes: solid('#1f6f51', '#1f6f51'), Chips: solid('#131c23', '#324350', face, { flat: true }), Pins: solid('#c8922a', '#ffe08a', '', { flat: true }),
+    Pads: solid('#dda92f', '#ffd45e'), Holes: solid('#1f6f51', '#1f6f51'), Chips: solid('#131c23', '#324350', face, { soft: true }), Pins: solid('#c8922a', '#ffe08a', '', { flat: true }),
   };
   for (const m of await unpack(circuitModel)) {
     g.add(new T.Mesh(m.geometry, paint[m.name]));
@@ -263,7 +280,7 @@ export async function load() {
   for (const v in views) if (v !== 'skin') { views[v].group.visible = false; g.add(views[v].group); }
   for (const m of body) for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#f28d8a')}, 1.);` }), -1], [muscle(m.name === 'Stalk'), 0]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; views.muscle.group.add(o); }
   ready.add('muscle'); sketches(body);
-  for (const scan of [bones, nerves, circuit]) scan(body).catch(() => {}); // a scan that fails to load just stays off
+  for (const scan of [bones, nerves, heart, circuit]) scan(body).catch(() => {}); // a scan that fails to load just stays off
   return { g, eyes, body };
 }
 
