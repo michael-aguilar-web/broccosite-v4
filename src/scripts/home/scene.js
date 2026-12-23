@@ -1,6 +1,6 @@
 // Puts the broccoli on the page: size and place, spinning, zooming and the scan sweep.
 import * as T from 'three';
-import { ink, load, ready, views } from './model.js';
+import { ink, load, lookAround, ready, views } from './model.js';
 
 // place() returns where the middle of the broccoli goes and how tall it is, in canvas pixels.
 export async function broccoli(canvas, { place, onscan, ontap }) {
@@ -60,6 +60,7 @@ export async function broccoli(canvas, { place, onscan, ontap }) {
     zz += (zoom - zz) * ease(10); rig.rotation.set(pitch, yaw, 0, 'XYZ');
     hop = Math.max(0, hop - dt * 1.5); const sq = calm ? 0 : Math.sin(hop * 16) * hop * .07; rig.scale.set(1 - sq * .6, 1 + sq, 1 - sq * .6);
     blink = blink < -.16 ? 2.5 + Math.random() * 4 : blink - dt; const shut = blink < 0 && !calm ? Math.abs(blink + .08) / .08 : 1; for (const e of now.eyes) e.scale.y = .12 + .88 * Math.min(1, shut);
+    if (!calm) lookAround(dt, ease(14));
     const px = Math.max(2.6, at.size * .0085); ink.uPx.value.set(px * 2 / W, px * 2 / H);
     scan(dt); cam.position.set(0, 0, fit / zz); cam.lookAt(0, 0, 0); scene.updateMatrixWorld(true); gl.render(scene, cam);
   });

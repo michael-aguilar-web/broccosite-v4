@@ -82,7 +82,7 @@ const LOOK = {
 };
 const flat = (view, opts, frag, extra = {}) => new T.ShaderMaterial({
   ...opts, uniforms: { uSpan: views[view].uSpan, ...extra },
-  vertexShader: 'varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; vec4 e = modelViewMatrix * vec4(position, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }',
+  vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; vec3 at = position; ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
   fragmentShader: `varying vec3 vN, vP, vE; varying float vNear; ${SPAN}\n float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }\n ${frag.pre ?? ''}\n void main() { ${CUT} vec3 n = normalize(vN), e = normalize(vE); float sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4))); ${frag.main}\n #include <colorspace_fragment>\n }`,
 });
 const SMILE = [[228.0,240.0],[228.2,245.5],[229.7,250.3],[232.3,254.4],[235.9,257.6],[240.0,260.0],[244.5,261.4],[249.3,261.8],[253.9,261.0],[258.2,259.1],[262.0,256.0],[265.1,251.7],[267.6,247.0],[269.8,242.5],[271.8,239.3],[274.0,238.0],[276.5,239.2],[279.3,242.4],[282.5,246.5],[286.1,250.6],[290.0,254.0],[294.3,255.8],[298.8,256.1],[303.4,255.1],[307.9,253.0],[312.0,250.0],[315.7,246.4],[318.7,242.4],[320.8,238.2],[322.0,234.0],[322.0,230.0]];
@@ -190,17 +190,32 @@ async function bones(body) {
 
 // Two flat tones, and parts on the far side sink back into the body's color.
 const SEG = 'float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }';
-const part = (view, dim, lit, sink = 0, extra = '') => flat(view, {}, { pre: SEG, main: `vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, crisp(sun + .05)); ${extra} c = mix(c, ${glsl(LOOK[view].wall[1])}, ${sink.toFixed(2)} * smoothstep(.15, -.75, vNear)); gl_FragColor = vec4(c, 1.);` });
+const part = (view, dim, lit, sink = 0, extra = '', pose, uniforms) => flat(view, {}, { pose, pre: SEG, main: `vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, crisp(sun + .05)); ${extra} c = mix(c, ${glsl(LOOK[view].wall[1])}, ${sink.toFixed(2)} * smoothstep(.15, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, uniforms);
 
 // The folds of the brain, from the sketch.
 const FOLDS = [[[262.0,63.1],[262.0,155.3]],[[208.2,75.9],[214.6,76.7],[219.8,78.7],[223.3,82.3],[225.4,87.4],[226.2,93.8]],[[187.8,116.9],[194.7,119.1],[200.8,119.3],[206.4,117.8],[211.6,114.4],[215.9,109.2]],[[223.6,150.2],[224.2,144.5],[226.0,139.9],[229.1,136.3],[233.5,133.8],[239.0,132.2]],[[241.5,86.2],[240.2,92.8],[240.8,98.4],[242.8,103.1],[246.4,106.6],[251.8,109.2]],[[198.0,132.2],[205.7,134.5],[211.7,137.9],[215.9,142.5]],[[315.8,75.9],[309.4,76.7],[304.2,78.7],[300.7,82.3],[298.6,87.4],[297.8,93.8]],[[336.2,116.9],[329.3,119.1],[323.2,119.3],[317.6,117.8],[312.4,114.4],[308.1,109.2]],[[300.4,150.2],[299.8,144.5],[298.0,139.9],[294.9,136.3],[290.5,133.8],[285.0,132.2]],[[282.5,86.2],[283.8,92.8],[283.2,98.4],[281.2,103.1],[277.6,106.6],[272.2,109.2]],[[326.0,132.2],[318.3,134.5],[312.3,137.9],[308.1,142.5]]];
+// The eyes glance about: each pupil turns around the middle of its own eyeball.
+const look = { uLook: { value: new T.Vector2() }, uEyes: { value: [V(), V()] } };
+const GLANCE = `vec3 mid = position.x < .15 ? uEyes[0] : uEyes[1], d = position - mid; float a = uLook.x, b = uLook.y;
+  d.yz = vec2(d.y * cos(b) + d.z * sin(b), d.z * cos(b) - d.y * sin(b)); d.xz = vec2(d.x * cos(a) + d.z * sin(a), d.z * cos(a) - d.x * sin(a)); at = mid + d;`;
+let gaze = [0, 0], glance = 1;
+export const lookAround = (dt, k) => {
+  if ((glance -= dt) < 0) { const back = Math.random() < .3; gaze = back ? [0, 0] : [(Math.random() - .5) * .8, (Math.random() - .5) * .44]; glance = .7 + Math.random() * 1.6; }
+  look.uLook.value.x += (gaze[0] - look.uLook.value.x) * k; look.uLook.value.y += (gaze[1] - look.uLook.value.y) * k;
+};
 async function nerves(body) {
   const add = shell(body, 'nerves', ['.05', '.6']), v = 'nerves', shine = [[174, 203], [367, 190]].map(([x, y]) => `c = mix(c, vec3(1.), max(crisp(.042 - length(vP.xy - ${DRAW([x - 6, y - 7])})), crisp(.02 - length(vP.xy - ${DRAW([x + 6, y + 7])}))));`).join(' ');
-  const look = {
+  const paint = {
     Brain: [part(v, '#f7b0d0', '#ffc3dd', .3, `float fold = 9.; ${FOLDS.flatMap(l => l.slice(1).map((q, i) => `fold = min(fold, seg(vP.xy, ${DRAW(l[i])}, ${DRAW(q)}));`)).join(' ')} c = mix(c, ${glsl('#d97fae')}, crisp(.016 - fold));`), inkLine('#d06fa2', .5, v)], Nerves: [part(v, '#9fdcf0', '#c8f4ff', .85)], Tips: [part(v, '#f2c662', '#ffe28a', .8)],
-    EyeWhites: [part(v, '#d3e6fa', '#ffffff'), inkLine('#c8f4ff', .5, v)], Pupils: [part(v, '#23265c', '#23265c', 0, shine)],
+    EyeWhites: [part(v, '#d3e6fa', '#ffffff'), inkLine('#c8f4ff', .5, v)], Pupils: [part(v, '#23265c', '#23265c', 0, shine, GLANCE, look)],
   };
-  for (const m of await unpack(nervesModel)) add(m.geometry, ...look[m.name]);
+  const parts = await unpack(nervesModel);
+  for (const [i, side] of [-1, 1].entries()) { // the middle of each eyeball
+    const p = parts.find(m => m.name === 'EyeWhites').geometry.attributes.position, lo = V(9, 9, 9), hi = V(-9, -9, -9), q = V();
+    for (let k = 0; k < p.count; k++) if ((p.getX(k) - .15) * side > 0) { q.fromBufferAttribute(p, k); lo.min(q); hi.max(q); }
+    look.uEyes.value[i].addVectors(lo, hi).multiplyScalar(.5);
+  }
+  for (const m of parts) add(m.geometry, ...paint[m.name]);
   ready.add(v);
 }
 // Which scans have loaded. The rest leave the broccoli green until they arrive.
