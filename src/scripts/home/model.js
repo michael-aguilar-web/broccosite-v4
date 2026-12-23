@@ -293,7 +293,7 @@ async function circuit(body) {
   };
   for (const m of await unpack(circuitModel)) {
     g.add(new T.Mesh(m.geometry, paint[m.name]));
-    if (/Chips|Pins/.test(m.name)) { const o = new T.Mesh(m.geometry, edge); o.renderOrder = -2; g.add(o); } // where they stick out past the edge
+    if (m.name !== 'Holes') { const o = new T.Mesh(m.geometry, edge); o.renderOrder = -2; g.add(o); } // so the outline runs round them at the edge
   }
 }
 
