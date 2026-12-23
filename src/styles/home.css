@@ -51,8 +51,8 @@
   line-height: 1;
   letter-spacing: -0.05em;
 }
-.home-column h1 a { text-decoration: none; }
-.home-column h1 a:hover { color: var(--link); }
+.home-column h1 a { color: var(--link); text-decoration: none; }
+.home-column h1 a:hover { color: var(--link-hover); }
 
 .home-links { margin: 0; padding: 0; list-style: none; }
 
