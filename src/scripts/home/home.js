@@ -1,0 +1,51 @@
+// Joins the links to the broccoli: pointing at a link scans it and colors the page.
+const stage = document.getElementById('home-stage'), canvas = document.getElementById('home-broccoli'), line = document.getElementById('home-scan');
+const title = stage.querySelector('h1'), names = document.querySelector('.home-links'), links = [...document.querySelectorAll('.home-links a')], tour = [...names.querySelectorAll('a')];
+const stacked = matchMedia('(max-width: 51.25rem)'), noHover = matchMedia('(hover: none)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+let scene = null, on = null, timer, leaving;
+
+function choose(link) {
+  if (link === on) return;
+  on?.classList.remove('is-on'); link?.classList.add('is-on'); on = link;
+  stage.classList.toggle('is-scanning', !!link);
+  document.body.style.setProperty('--home-ground', link?.dataset.ground ?? '');
+  line.style.background = link?.dataset.color ?? '#2c7a06';
+  scene?.show(link?.dataset.view ?? 'skin');
+}
+const stop = () => clearInterval(timer);
+
+for (const link of links) {
+  const enter = () => { stop(); clearTimeout(leaving); choose(link); };
+  const leave = () => { leaving = setTimeout(choose, 140, null); };
+  link.addEventListener('pointerenter', e => e.pointerType === 'mouse' && enter());
+  link.addEventListener('pointerleave', e => e.pointerType === 'mouse' && leave());
+  link.addEventListener('pointerdown', enter);
+  link.addEventListener('focus', () => link.matches(':focus-visible') && enter());
+  link.addEventListener('blur', leave);
+}
+
+function place(W, H) {
+  if (!stacked.matches) {
+    const size = Math.min(H * .78, W * .43, 570), edge = title.parentElement.getBoundingClientRect().right - canvas.getBoundingClientRect().left;
+    return { x: edge - size / 2, y: H * .49, size };
+  }
+  const top = title.offsetTop + title.offsetHeight + 14, end = tour[0].offsetTop - 10, size = Math.max(80, Math.min(end - top, W * .86));
+  return { x: W / 2, y: (top + end) / 2, size };
+}
+
+function onscan(y, at) {
+  line.style.opacity = y === null ? 0 : 1; if (y === null) return;
+  line.style.width = `${at.size * 1.12}px`; line.style.transform = `translate(${at.x - at.size * .56}px, ${y}px)`;
+}
+
+const next = () => { stop(); choose(tour[tour.indexOf(on) + 1] ?? null); };
+
+// The links work before any of this arrives, so the 3D code loads on its own.
+import('./scene.js').then(async ({ broccoli }) => {
+  scene = await broccoli(canvas, { place, onscan, ontap: next });
+  if (!scene) return;
+  canvas.classList.add('is-ready');
+  if (on) scene.show(on.dataset.view);
+  // Nothing can hover on a phone, so there it walks through the scans until someone touches a link.
+  else if (noHover.matches && !calm.matches) timer = setInterval(() => choose(tour[(tour.indexOf(on) + 1) % tour.length]), 2600);
+}).catch(() => { canvas.hidden = true; });

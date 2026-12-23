@@ -1,0 +1,99 @@
+/* The home page fills one screen: greeting and links on the left, the broccoli on the right. */
+.home-page {
+  min-height: max(100svh, 40rem);
+  background: var(--home-ground, var(--paper));
+  transition: background-color 350ms ease;
+}
+
+.home-page #main-content { display: grid; flex: 1 0 auto; }
+.home-page .site-header { border-bottom-color: transparent; }
+.home-page .site-footer { margin-top: 0; padding: 0.75rem 0 1rem; border-top-color: transparent; }
+
+.home-stage { position: relative; display: grid; min-width: 0; overflow: clip; }
+
+#home-broccoli {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  outline-offset: -6px;
+  touch-action: pan-y;
+  transition: opacity 300ms ease;
+}
+#home-broccoli.is-ready { opacity: 1; }
+
+/* The line that travels down the broccoli during a scan. */
+.home-scan {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  height: 4px;
+  border-radius: 3px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.home-column {
+  position: relative;
+  display: flex;
+  padding: 1rem 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  pointer-events: none;
+}
+.home-column a { pointer-events: auto; }
+
+.home-column h1 {
+  margin: 0 0 clamp(0.875rem, 3.2svh, 1.875rem);
+  font-size: clamp(2.625rem, min(5vw, 8svh), 4.375rem);
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+.home-column h1 a { text-decoration: none; }
+.home-column h1 a:hover { color: var(--link); }
+
+.home-links { margin: 0; padding: 0; list-style: none; }
+
+.home-links a {
+  display: inline-flex;
+  min-height: 1.3em;
+  gap: 0.42em;
+  align-items: center;
+  font: 700 clamp(1.5rem, min(3vw, 4.5svh), 2.5rem)/1 'Quicksand', ui-rounded, sans-serif;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+  transition: opacity 200ms ease, translate 250ms ease;
+}
+.home-links img { width: 0.8em; height: 0.8em; object-fit: contain; }
+.home-links a.is-on { translate: 0.2em 0; }
+.is-scanning .home-links:not(.home-links--inactive) a:not(.is-on) { opacity: 0.4; }
+
+.home-links--inactive { display: flex; margin-top: clamp(0.5rem, 2.4svh, 1.375rem); gap: 0 1.375rem; }
+.home-links--inactive a {
+  min-height: 2.75rem;
+  color: var(--muted);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.home-links--inactive img { width: 1.05em; height: 1.05em; filter: grayscale(1); opacity: 0.7; }
+.home-links--inactive a.is-on { color: var(--ink); translate: none; }
+
+@media (hover: none) {
+  .is-scanning .home-links:not(.home-links--inactive) a:not(.is-on) { opacity: 0.65; }
+}
+
+/* Narrow screens: greeting, broccoli, links. */
+@media (max-width: 51.25rem) {
+  .home-column { padding: 0.75rem 0 0; justify-content: flex-start; }
+  .home-column h1 { margin: 0; font-size: min(10.6vw, 2.75rem); }
+  .home-links:not(.home-links--inactive) { margin-top: auto; padding-top: clamp(11rem, 36svh, 22rem); }
+  .home-links:not(.home-links--inactive) a { min-height: clamp(2.25rem, 5.1svh, 2.75rem); font-size: 1.6875rem; }
+  .home-links--inactive { width: 100%; margin-top: 0.25rem; justify-content: space-between; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-page, #home-broccoli, .home-links a { transition: none; }
+}
