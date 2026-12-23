@@ -3,7 +3,7 @@ import * as T from 'three';
 import { beat, breathe, clock, daze, dizziness, hurry, ink, load, loadScans, look, lookAround, ready, squish, views } from './model.js';
 
 // place() returns where the middle of the broccoli goes and how tall it is, in canvas pixels, and how long the lens is: longer looks flatter.
-export async function broccoli(canvas, { place, onscan, onhands, ontap, ondizzy }) {
+export async function broccoli(canvas, { place, onscan, onhands, ontap, ondizzy, onframe }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let gl; try { gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch { canvas.hidden = true; return null; }
   gl.toneMapping = T.NoToneMapping;
@@ -100,7 +100,8 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap, ondizzy 
     if (stars) circle(sway); if (!calm) daze.uSwirl.value += dt * .75;
     if (!calm) { if (swirly) look.uLook.value.set(Math.cos(t * 7) * .3, Math.sin(t * 7) * .24); else lookAround(dt, ease(14)); clock.value = t; beat(t); breathe(t); squish(t); }
     const px = Math.max(2.6, at.size * .0085); ink.uPx.value.set(px * 2 / W, px * 2 / H);
-    scan(dt); cam.position.set(0, 0, fit / zz * (1 + room * woozy)); cam.lookAt(0, room * 1.5 * woozy, 0); scene.updateMatrixWorld(true); gl.render(scene, cam);
+    scan(dt); onframe({ ...at, zoom: zz, dt });
+    cam.position.set(0, 0, fit / zz * (1 + room * woozy)); cam.lookAt(0, room * 1.5 * woozy, 0); scene.updateMatrixWorld(true); gl.render(scene, cam);
   };
   // The first picture is drawn once and then holds still, until start() lets the broccoli move.
   await new Promise(done => requestAnimationFrame(ms => { frame(ms); done(); }));

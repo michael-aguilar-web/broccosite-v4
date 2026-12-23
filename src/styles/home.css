@@ -8,12 +8,19 @@
 .home-page #main-content { display: grid; flex: 1 0 auto; }
 /* The same line as on other pages, but see-through, so it takes on the scan's page color. */
 .home-page { --home-line: color-mix(in srgb, var(--ink) 18%, transparent); }
-.home-page .site-header { border-bottom-color: var(--home-line); }
+.home-page .site-header { border-bottom-color: var(--home-line); transition: border-color 200ms ease; }
 
-.home-stage { position: relative; display: grid; min-width: 0; overflow: clip; }
+/* The zoomed-in broccoli rises behind the header and shoves things aside (shove.js). */
+.home-page { overflow-x: clip; }
+.home-page.is-past-header .site-header { border-bottom-color: transparent; }
+.home-page .site-header { pointer-events: none; } /* so that the broccoli can be held up there too */
+.home-page .site-header > * { pointer-events: auto; }
+
+.home-stage { position: relative; display: grid; min-width: 0; }
 
 /* Holds the broccoli and the drawing that stands in for it, so that both can bounce as one. */
-.home-figure { position: absolute; inset: 0; }
+.home-figure { position: absolute; inset: calc(-5.25rem - 1px) 0 0; } /* up to the window's top: the header is this tall */
+@media (max-width: 44rem) { .home-figure { top: calc(-4.5rem - 1px); } }
 
 #home-broccoli {
   position: absolute;

@@ -1,5 +1,6 @@
 // Joins the links to the broccoli: pointing at a link scans it and colors the page.
 import { intro } from './intro.js';
+import { shoving } from './shove.js';
 
 const stage = document.getElementById('home-stage'), canvas = document.getElementById('home-broccoli'), line = document.getElementById('home-scan');
 const title = stage.querySelector('h1'), names = document.querySelector('.home-links'), links = [...document.querySelectorAll('.home-links a')], tour = [...names.querySelectorAll('a')], bottom = document.querySelector('.home-links--inactive');
@@ -36,7 +37,9 @@ for (const link of links) {
   link.addEventListener('blur', leave);
 }
 
-function place(W, H) {
+// The canvas reaches up behind the header, so that the broccoli can too.
+function place(W, H) { const spot = placeInStage(W, H); return { ...spot, y: spot.y - canvas.parentElement.offsetTop }; }
+function placeInStage(W, H) {
   if (!stacked.matches) {
     // From level with the greeting down to the last row of links, unless that would crowd the greeting.
     const top = title.offsetTop + title.offsetHeight * .1, size = Math.min(bottom.offsetTop + bottom.offsetHeight * .7 - top, W * .52, 640);
@@ -49,14 +52,14 @@ function place(W, H) {
 
 function onscan(y, at, left, right) {
   line.style.opacity = y === null ? 0 : 1; if (y === null) return;
-  line.style.width = `${right - left}px`; line.style.transform = `translate(${left}px, ${y}px)`;
+  line.style.width = `${right - left}px`; line.style.transform = `translate(${left}px, ${y + canvas.parentElement.offsetTop}px)`;
 }
 
 const next = () => { stop(); choose(tour[tour.indexOf(on) + 1] ?? null); if (!noHover.matches) leave(); };
 
 // The links work before any of this arrives, so the 3D code loads on its own.
 import('./scene.js').then(async ({ broccoli }) => {
-  const made = await broccoli(canvas, { place, onscan, onhands, ontap: next, ondizzy });
+  const made = await broccoli(canvas, { place, onscan, onhands, ontap: next, ondizzy, onframe: shoving(canvas) });
   if (!made) return;
   await introducing(made); scene = made;
   if (on) scene.show(on.dataset.view);
