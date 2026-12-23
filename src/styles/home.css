@@ -12,6 +12,9 @@
 
 .home-stage { position: relative; display: grid; min-width: 0; overflow: clip; }
 
+/* Holds the broccoli and the drawing that stands in for it, so that both can bounce as one. */
+.home-figure { position: absolute; inset: 0; }
+
 #home-broccoli {
   position: absolute;
   inset: 0;
@@ -20,7 +23,6 @@
   opacity: 0;
   outline-offset: -6px;
   touch-action: pan-y;
-  transition: opacity 300ms ease;
 }
 #home-broccoli.is-ready { opacity: 1; }
 
@@ -109,5 +111,34 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-page, #home-broccoli, .home-links a { transition: none; }
+  .home-page, .home-links a { transition: none; }
+}
+
+/* Stands in for the broccoli while it loads. Its middle and size match the broccoli's. */
+.home-intro { position: absolute; visibility: hidden; translate: -50% -50%; pointer-events: none; aspect-ratio: 1400 / 1240; }
+.home-intro svg { position: relative; display: block; width: 100%; height: 100%; }
+.home-intro::before { content: ''; position: absolute; left: 30%; top: 84%; width: 52%; height: 14%; background: radial-gradient(closest-side, rgb(37 43 39 / 0.24), transparent); }
+/* The broccoli is drawn from farther away on narrow screens, which changes its shape a little, so there are two drawings. */
+.home-intro svg:last-child { display: none; }
+@media (max-width: 51.25rem) { .home-intro svg:first-child { display: none; } .home-intro svg:last-child { display: block; } }
+/* The broccoli has its own shadow and no line under its head, so these leave as the color comes. */
+.home-intro::before, .home-intro .chin { transition: opacity 480ms 105ms ease-in-out; }
+.home-intro.is-leaving::before, .home-intro.is-leaving .chin { opacity: 0; }
+.home-intro .line { fill: none; stroke: #0a0d08; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1 1.1; animation: home-draw 650ms ease-in-out both; }
+.home-intro .chin { animation-duration: 300ms; animation-delay: 380ms; }
+.home-intro .ink { fill: #0a0d08; transform-box: fill-box; transform-origin: center; }
+.home-intro .stripes { animation: home-fade 200ms 420ms both; }
+.home-intro .mouth { animation: home-pop 260ms 560ms both; }
+.home-intro .eye { animation: home-pop 260ms 480ms both, home-blink 3.4s 1.6s infinite; }
+.home-intro.is-drawn :is(.line, .ink) { animation: none; }
+.home-intro.is-drawn .eye { animation: home-blink 3.4s 1.6s infinite; }
+.home-intro.is-leaving .eye { animation: none; } /* no blink over the open eyes that are fading in */
+
+@keyframes home-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes home-fade { from { opacity: 0; } }
+@keyframes home-pop { from { opacity: 0; scale: 0.4; } 70% { opacity: 1; scale: 1.08; } }
+@keyframes home-blink { 0%, 5%, 100% { transform: none; } 2.5% { transform: scaleY(0.12); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-intro :is(.line, .ink):is(.line, .ink), .home-intro.is-drawn .eye { animation: none; }
 }

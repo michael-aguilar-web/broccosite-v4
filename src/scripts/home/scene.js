@@ -13,7 +13,7 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   // The body's outline as seen from a given distance, facing you. Near parts look bigger, so measure it instead of guessing.
   const cloud = []; for (const m of now.body) { const p = m.geometry.attributes.position; for (let k = 0; k < p.count; k += 5) cloud.push(new T.Vector3().fromBufferAttribute(p, k).applyAxisAngle(new T.Vector3(1, 0, 0), .1)); }
   const seen = d => { let t = -9, b = 9, l = 9, r = -9; for (const p of cloud) { const y = p.y / (d - p.z), x = p.x / (d - p.z); if (y > t) t = y; if (y < b) b = y; if (x < l) l = x; if (x > r) r = x; } return { t, b, l, r }; };
-  let W = 1, H = 1, at = { x: 0, y: 0, size: 1 }, fit = 9, yaw = calm ? 0 : -.9, pitch = .1, zoom = 1, zz = 1, vy = 0, vp = 0, held = false, turned = false, blink = 3, hop = 0;
+  let W = 1, H = 1, at = { x: 0, y: 0, size: 1 }, fit = 9, yaw = 0, pitch = .1, zoom = 1, zz = 1, vy = 0, vp = 0, held = false, turned = false, blink = 3, hop = 0;
   const size = () => {
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W) return;
     gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.setSize(W, H, false); at = place(W, H);

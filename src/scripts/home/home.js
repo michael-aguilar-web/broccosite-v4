@@ -1,8 +1,11 @@
 // Joins the links to the broccoli: pointing at a link scans it and colors the page.
+import { intro } from './intro.js';
+
 const stage = document.getElementById('home-stage'), canvas = document.getElementById('home-broccoli'), line = document.getElementById('home-scan');
 const title = stage.querySelector('h1'), names = document.querySelector('.home-links'), links = [...document.querySelectorAll('.home-links a')], tour = [...names.querySelectorAll('a')];
 const stacked = matchMedia('(max-width: 51.25rem)'), noHover = matchMedia('(hover: none)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const LINGER = 2500; // how long the broccoli stays as you left it
+const introducing = intro(document.getElementById('home-intro'), canvas, place);
 let scene = null, on = null, timer, resting, lingering = false;
 
 function choose(link) {
@@ -49,9 +52,9 @@ const next = () => { stop(); choose(tour[tour.indexOf(on) + 1] ?? null); if (!no
 
 // The links work before any of this arrives, so the 3D code loads on its own.
 import('./scene.js').then(async ({ broccoli }) => {
-  scene = await broccoli(canvas, { place, onscan, onhands, ontap: next });
-  if (!scene) return;
-  canvas.classList.add('is-ready'); scene.start();
+  const made = await broccoli(canvas, { place, onscan, onhands, ontap: next });
+  if (!made) return;
+  await introducing(made); scene = made;
   if (on) scene.show(on.dataset.view);
   // Nothing can hover on a phone, so there it walks through the scans until someone touches a link.
   else if (noHover.matches && !calm.matches) timer = setInterval(() => { const k = tour.indexOf(on) + 1, link = [...tour.slice(k), ...tour.slice(0, k)].find(a => scene.has(a.dataset.view)); if (link) choose(link); }, 2600);
