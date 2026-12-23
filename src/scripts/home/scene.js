@@ -40,15 +40,20 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   }
   // --- hands
   const touches = new Map(); let far = 0, moved = 0;
-  const near = e => { const r = canvas.getBoundingClientRect(); return Math.hypot(e.clientX - r.left - at.x, e.clientY - r.top - at.y) < at.size * .52; };
-  canvas.addEventListener('pointerdown', e => { if (!near(e)) return; touches.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); held = true; moved = far = 0; onhands(true); });
+  const near = e => { const r = canvas.getBoundingClientRect(); return Math.hypot(e.clientX - r.left - at.x, e.clientY - r.top - at.y) < at.size * .52 * Math.max(1, zz); };
+  canvas.addEventListener('pointerdown', e => {
+    // Two fingers hold it wherever they land: a pinch to zoom out starts wide, often with both of them beside the broccoli.
+    const mine = near(e); if (!mine && e.pointerType !== 'touch') return;
+    touches.set(e.pointerId, [e.clientX, e.clientY]); if (!mine && !held && touches.size < 2) return;
+    for (const id of touches.keys()) canvas.setPointerCapture(id); held = true; moved = far = 0; onhands(true);
+  });
   canvas.addEventListener('pointermove', e => {
     canvas.style.cursor = held ? 'grabbing' : near(e) ? 'grab' : ''; const p = touches.get(e.pointerId); if (!p) return;
-    const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy); turned = true;
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (!held) return; moved += Math.abs(dx) + Math.abs(dy); turned = true;
     if (touches.size > 1) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (far) zoom = Math.min(2.4, Math.max(.7, zoom * d / far)); far = d; return; }
     vy = dx * .0075; vp = dy * .006; yaw += vy; pitch = Math.max(-1.2, Math.min(1.35, pitch + vp));
   });
-  const up = e => { if (!touches.delete(e.pointerId)) return; far = 0; held = touches.size > 0; if (!held) onhands(false); if (!held && moved < 5 && e.type === 'pointerup') { hop = 1; ontap(); } };
+  const up = e => { if (!touches.delete(e.pointerId) || !held) return; far = 0; held = touches.size > 0; if (!held) onhands(false); if (!held && moved < 5 && e.type === 'pointerup') { hop = 1; ontap(); } };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', e => { if (!near(e)) return; e.preventDefault(); zoom = Math.min(2.4, Math.max(.7, zoom * Math.exp(-e.deltaY * .0012))); onhands(false); }, { passive: false });
   canvas.addEventListener('dblclick', () => { zoom = 1; turned = false; });
