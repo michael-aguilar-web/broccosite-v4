@@ -40,14 +40,16 @@
 .simple-index ol { margin: 2rem 0 0; padding: 0; border-top: 1px solid var(--line); list-style: none; counter-reset: notes; }
 .simple-index > ol > li { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); counter-increment: notes; }
 .simple-index > ol > li > a span::before,
-.simple-index-folder-title::before { margin-right: 1rem; color: var(--leaf-dark); content: counter(notes, decimal-leading-zero); font-size: 0.82rem; }
+.simple-index-folder-title::before { color: var(--leaf-dark); content: counter(notes, decimal-leading-zero); display: inline-block; width: 2.6rem; margin-right: 0; font: 500 0.95rem 'Outfit', sans-serif; letter-spacing: 0; vertical-align: 0.2em; }
+.simple-index > ol > li > a,
+.simple-index-folder summary { font: 700 clamp(1.4rem, 2.6vw, 1.9rem)/1.15 'Quicksand', ui-rounded, sans-serif; letter-spacing: -0.03em; }
 .simple-index > ol > li small { color: var(--muted); }
 .simple-index > ol > .simple-index-folder { display: block; padding: 0; }
 .simple-index-folder summary { display: flex; padding: 1rem 0; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; }
 .simple-index-folder summary::-webkit-details-marker { display: none; }
 .simple-index-folder-toggle { color: var(--leaf-dark); font-size: 1.15rem; line-height: 1; transition: transform 160ms ease; }
 .simple-index-folder details[open] .simple-index-folder-toggle { transform: rotate(45deg); }
-.simple-index-folder ul { margin: 0 0 0.8rem 2.25rem; padding: 0 0 0 1rem; border-left: 1px solid var(--line); list-style: none; }
+.simple-index-folder ul { margin: 0 0 0.8rem 2.6rem; padding: 0 0 0 1rem; border-left: 1px solid var(--line); list-style: none; }
 .simple-index-folder ul li { padding: 0; }
 .simple-index-folder ul a { display: flex; min-height: 2.75rem; padding: 0.45rem 0.65rem; align-items: center; gap: 0.65rem; color: var(--ink-soft); border-radius: var(--radius-card); text-decoration: none; }
 .simple-index-folder ul a:hover { color: var(--link-hover); background: var(--sprout-soft); }
