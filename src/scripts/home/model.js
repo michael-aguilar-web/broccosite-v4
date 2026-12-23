@@ -6,13 +6,13 @@ import broccoliModel from '../../assets/home/broccoli.glb?url';
 import skeletonModel from '../../assets/home/skeleton.glb?url';
 import nervesModel from '../../assets/home/nerves.glb?url';
 import heartModel from '../../assets/home/heart.glb?url';
+import lungsModel from '../../assets/home/lungs.glb?url';
 import circuitModel from '../../assets/home/circuit.glb?url';
-import lungs from '../../assets/home/scan-lungs.webp?url';
 import heat from '../../assets/home/scan-heat.webp?url';
 import film from '../../assets/home/scan-film.webp?url';
 
 // Scans that aren't modelled yet: a flat drawing, projected onto the front of the model.
-const SKETCH = { lungs, heat, film };
+const SKETCH = { heat, film };
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const floorShadow = (y, w) => {
@@ -25,7 +25,7 @@ const floorShadow = (y, w) => {
 };
 
 // Each view is drawn only between two heights on the screen, so one can sweep in over another.
-export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'muscle', 'circuit', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
+export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'lungs', 'muscle', 'circuit', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
 const SPAN = 'uniform vec2 uSpan;', CUT = 'if (gl_FragCoord.y < uSpan.x || gl_FragCoord.y >= uSpan.y) discard;';
 // How wide the ink line is, as a share of the canvas.
 export const ink = { uPx: { value: new T.Vector2(1, 1) } };
@@ -43,13 +43,27 @@ const PAINT = {
       paint = mix(paint, mix(LIME, INK, .54), crisp(5.5 - faint));
       paint = mix(paint, INK, crisp(5.6 - ink));`,
   },
-  Head: { vary: 'varying float vUnder;', pass: 'attribute float _under;', set: 'vUnder = _under;', color: 'vec3 paint = mix(LEAF, SHADE, crisp(vUnder));' },
+  // The head and its ears. The hollow of each ear is a soft dark triangle on the front, in the drawing's own units.
+  Head: {
+    vary: 'varying float vUnder; varying vec4 vEar;', pass: 'attribute float _under;',
+    set: 'vUnder = _under; vEar = vec4(position.xy * vec2(1., -1.) / .007669322 + vec2(247.5007, 261.48485), position.z, normal.z);',
+    color: `
+      vec3 paint = mix(LEAF, SHADE, crisp(vUnder));
+      float hollow = vEar.x < 247. ? tri(vEar.xy, vec2(109., 51.), vec2(98., 92.), vec2(142., 75.)) : tri(vEar.xy, vec2(387., 53.), vec2(353., 71.), vec2(398., 86.));
+      paint = mix(paint, EAR, crisp(6.5 - hollow) * step(.5, vEar.z) * step(0., vEar.w));`,
+  },
 };
 const glsl = hex => { const c = new T.Color(hex); return `vec3(${[c.r, c.g, c.b].map(v => v.toFixed(5))})`; };
 const CRISP = `
-  #define LEAF ${glsl('#267a00')}\n #define SHADE ${glsl('#174900')}\n #define LIME ${glsl('#5cc10d')}\n #define LEMON ${glsl('#d6f957')}\n #define INK ${glsl('#0a0d08')}
+  #define LEAF ${glsl('#267a00')}\n #define SHADE ${glsl('#174900')}\n #define LIME ${glsl('#5cc10d')}\n #define LEMON ${glsl('#d6f957')}\n #define INK ${glsl('#0a0d08')}\n #define EAR ${glsl('#133e00')}
   float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }
-  float groove(float across, float y, float from, float to) { return length(vec2(across, max(0., max(from - y, y - to)))); }`;
+  float groove(float across, float y, float from, float to) { return length(vec2(across, max(0., max(from - y, y - to)))); }
+  float side(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
+  float turn(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
+  float tri(vec2 p, vec2 a, vec2 b, vec2 c) { // distance to a triangle, negative inside
+    float d = min(side(p, a, b), min(side(p, b, c), side(p, c, a))), u = turn(p, a, b), v = turn(p, b, c), w = turn(p, c, a);
+    return (u < 0. && v < 0. && w < 0.) || (u > 0. && v > 0. && w > 0.) ? -d : d;
+  }`;
 const toon = part => {
   const m = new T.MeshToonMaterial(), { vary, pass, set, color } = PAINT[part];
   m.onBeforeCompile = sh => {
@@ -65,12 +79,13 @@ const toon = part => {
 };
 // The ink line is the same shape again, pushed out by a fixed number of pixels and seen from behind.
 // back: how far behind its shape a line sits. Shapes that pass close to each other need 0, or a line slips behind its neighbor.
+// It shrinks with distance, because on phones the broccoli is drawn farther away and depths there are packed closer together.
 const inkLine = (color = '#0a0d08', width = 1, view, under = false, back = .0012) => {
   const m = new T.MeshBasicMaterial({ color, side: T.BackSide, depthTest: !under, depthWrite: !under });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, ink, view && { uSpan: views[view].uSpan });
     if (view) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SPAN).replace('#include <color_fragment>', '#include <color_fragment>\n' + CUT);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 uPx;\n#include <common>').replace('#include <project_vertex>', `#include <project_vertex>\n vec3 vn = normalize(normalMatrix * normal); float edge = length(vn.xy); gl_Position.xy += vn.xy / max(edge, .001) * smoothstep(.35, .8, edge) * uPx * ${width.toFixed(2)} * gl_Position.w; gl_Position.z += ${back.toFixed(5)} * gl_Position.w;`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 uPx;\n#include <common>').replace('#include <project_vertex>', `#include <project_vertex>\n vec3 vn = normalize(normalMatrix * normal); float edge = length(vn.xy); gl_Position.xy += vn.xy / max(edge, .001) * smoothstep(.35, .8, edge) * uPx * ${width.toFixed(2)} * gl_Position.w; gl_Position.z += ${back.toFixed(5)} * min(1., 64. / (gl_Position.w * gl_Position.w)) * gl_Position.w;`);
   };
   m.customProgramCacheKey = () => `ink${width}${view}${back}`;
   return m;
@@ -80,6 +95,7 @@ const LOOK = {
   xray: { wall: ['#1d4d78', '#2c6494'], glass: '#a9def7', bone: ['#c3deef', '#f7fcff'], line: '#5fa3cf', hole: '#234d78' },
   nerves: { wall: ['#3f4499', '#5157b3'], glass: '#a9b2f5', line: '#3a3f92' },
   heart: { wall: ['#ffd3cd', '#ffe8e2'], glass: '#fffaf6', line: '#e0696d' },
+  lungs: { wall: ['#bfe6d4', '#dff5ea'], glass: '#ffffff', line: '#cf6f85' },
   fossil: { wall: ['#c4aa7c', '#dcc79f'], glass: '#fff3d6', bone: ['#e2cfa6', '#fdf6e4'], line: '#a98f61', hole: '#866c43' },
 };
 export const clock = { value: 0 }; // seconds, for the scans that move
@@ -243,6 +259,20 @@ async function heart(body) {
 const lines = (pts, to = 'line') => pts.flatMap(l => l.slice(1).map((q, i) => `${to} = min(${to}, seg(q.xy, vec2(${l[i].map(n => n.toFixed(1))}), vec2(${q.map(n => n.toFixed(1))})));`)).join(' ');
 const curve = (x, y, s, pts = SMILE) => [pts.map(([a, b]) => [x + (a - 275) * s, y + (b - 246) * s])];
 
+// Lungs: each one breathes around its own middle, and its branches move with it.
+const breathing = [];
+export const breathe = t => { const s = 1 + .045 * (.5 - .5 * Math.cos(t * 1.55)) ** .8; for (const [o, mid] of breathing) { o.scale.setScalar(s); o.position.copy(mid).multiplyScalar(1 - s); } };
+async function lungs(body) {
+  const v = 'lungs', add = shell(body, v, ['.0', '.05']), mid = { Left: V(-.70175, .64794, .04592), Right: V(.8858, .69396, .04592) };
+  const pink = [part(v, '#f7a0b2', '#ffb5c2', 0), inkLine('#cf6f85', .8, v, false, .0002)], cream = [part(v, '#f3dcd8', '#fff5f1', 0), inkLine('#cf6f85', .5, v, false, -.00008)];
+  const paint = { Lung: pink, Bronchi: cream, Windpipe: [cream[0], pink[1]], Rings: [part(v, '#ee8fa5', '#f7a8b9', 0)] };
+  for (const m of await unpack(lungsModel)) {
+    const [, kind, side] = m.name.match(/^(.*?)(Left|Right)?$/), made = add(m.geometry, ...paint[kind]);
+    if (side) for (const o of made) breathing.push([o, mid[side]]);
+  }
+  ready.add(v);
+}
+
 // Circuit board: the skin becomes the board, with real raised traces, pads and chips on it. Light runs along the traces.
 async function circuit(body) {
   const v = 'circuit', g = views[v].group, both = { side: 2 }, edge = inkLine('#0a0d08', 1, v, true);
@@ -283,7 +313,7 @@ export async function load() {
   for (const v in views) if (v !== 'skin') { views[v].group.visible = false; g.add(views[v].group); }
   for (const m of body) for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#f28d8a')}, 1.);` }), -1], [muscle(m.name === 'Stalk'), 0]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; views.muscle.group.add(o); }
   ready.add('muscle'); sketches(body);
-  for (const scan of [bones, nerves, heart, circuit]) scan(body).catch(() => {}); // a scan that fails to load just stays off
+  for (const scan of [bones, nerves, heart, lungs, circuit]) scan(body).catch(() => {}); // a scan that fails to load just stays off
   return { g, eyes, body };
 }
 
