@@ -2,8 +2,8 @@
 const stage = document.getElementById('home-stage'), canvas = document.getElementById('home-broccoli'), line = document.getElementById('home-scan');
 const title = stage.querySelector('h1'), names = document.querySelector('.home-links'), links = [...document.querySelectorAll('.home-links a')], tour = [...names.querySelectorAll('a')];
 const stacked = matchMedia('(max-width: 51.25rem)'), noHover = matchMedia('(hover: none)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
-const LINGER = 4000; // how long a scan stays after you leave its link
-let scene = null, on = null, timer, leaving, lingering = false;
+const LINGER = 4000; // how long the broccoli stays as you left it
+let scene = null, on = null, timer, resting, lingering = false;
 
 function choose(link) {
   if (link === on) return;
@@ -15,12 +15,15 @@ function choose(link) {
 }
 const stop = () => clearInterval(timer);
 
-const leave = () => { lingering = true; clearTimeout(leaving); leaving = setTimeout(choose, LINGER, null); };
+// One countdown does both: the broccoli turns back to the front, and goes green again once you've left its link.
+const rest = () => { scene?.recenter(); if (lingering) choose(null); };
+const wait = () => { clearTimeout(resting); resting = setTimeout(rest, LINGER); };
+const leave = () => { lingering = true; wait(); };
 // Holding the broccoli pauses the countdown, and letting go starts it over.
-const onhands = holding => { if (lingering) holding ? clearTimeout(leaving) : leave(); };
+const onhands = holding => holding ? clearTimeout(resting) : wait();
 
 for (const link of links) {
-  const enter = () => { stop(); lingering = false; clearTimeout(leaving); choose(link); };
+  const enter = () => { stop(); lingering = false; choose(link); };
   link.addEventListener('pointerenter', e => e.pointerType === 'mouse' && enter());
   link.addEventListener('pointerleave', e => e.pointerType === 'mouse' && leave());
   link.addEventListener('pointerdown', enter);

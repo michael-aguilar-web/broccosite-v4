@@ -85,8 +85,8 @@ const LOOK = {
 export const clock = { value: 0 }; // seconds, for the scans that move
 const flat = (view, opts, frag, extra = {}) => new T.ShaderMaterial({
   ...opts, uniforms: { uSpan: views[view].uSpan, ...extra },
-  vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} ${frag.run ? 'attribute float _run; varying float vRun;' : ''} ${frag.cut ? 'attribute vec2 _cut; varying vec2 vCut;' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; ${frag.run ? 'vRun = _run * 2000.;' : ''} ${frag.cut ? 'vCut = _cut * 100.;' : ''} vec3 at = position; ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
-  fragmentShader: `${frag.run ? 'uniform float uTime; varying float vRun;' : ''} ${frag.cut ? 'varying vec2 vCut;' : ''} varying vec3 vN, vP, vE; varying float vNear; ${SPAN}\n float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }\n ${frag.pre ?? ''}\n void main() { ${CUT} vec3 n = normalize(vN), e = normalize(vE); float sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4))); ${frag.main}\n #include <colorspace_fragment>\n }`,
+  vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} ${frag.run ? 'attribute float _run; varying float vRun;' : ''} ${frag.cut ? 'attribute vec2 _cut; varying vec2 vCut;' : ''} ${frag.join ? 'attribute float _join; varying float vJoin;' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; ${frag.run ? 'vRun = _run * 2000.;' : ''} ${frag.cut ? 'vCut = _cut * 100.;' : ''} ${frag.join ? 'vJoin = _join * 100.;' : ''} vec3 at = position; ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
+  fragmentShader: `${frag.run ? 'uniform float uTime; varying float vRun;' : ''} ${frag.cut ? 'varying vec2 vCut;' : ''} ${frag.join ? 'varying float vJoin;' : ''} varying vec3 vN, vP, vE; varying float vNear; ${SPAN}\n float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }\n ${frag.pre ?? ''}\n void main() { ${CUT} vec3 n = normalize(vN), e = normalize(vE); float sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4))); ${frag.main}\n #include <colorspace_fragment>\n }`,
 });
 const SMILE = [[228.0,240.0],[228.2,245.5],[229.7,250.3],[232.3,254.4],[235.9,257.6],[240.0,260.0],[244.5,261.4],[249.3,261.8],[253.9,261.0],[258.2,259.1],[262.0,256.0],[265.1,251.7],[267.6,247.0],[269.8,242.5],[271.8,239.3],[274.0,238.0],[276.5,239.2],[279.3,242.4],[282.5,246.5],[286.1,250.6],[290.0,254.0],[294.3,255.8],[298.8,256.1],[303.4,255.1],[307.9,253.0],[312.0,250.0],[315.7,246.4],[318.7,242.4],[320.8,238.2],[322.0,234.0],[322.0,230.0]];
 const DRAW = ([x, y]) => `vec2(${((x - 247.50070674) * .0076693222).toFixed(4)}, ${((261.48485377 - y) * .0076693222).toFixed(4)})`;
@@ -173,7 +173,7 @@ const unpack = async file => {
 // The see-through body that every inside view shares: outline, back wall, and a glassy skin in front.
 const shell = (body, view, rim = [.05, .72]) => {
   const { wall: [dim, lit], glass } = LOOK[view], g = views[view].group;
-  const edge = inkLine('#0a0d08', 1, view, true), wall = flat(view, { side: T.BackSide, depthWrite: false }, { main: `gl_FragColor = vec4(mix(${glsl(dim)}, ${glsl(lit)}, smoothstep(-1.8, 1.4, vP.y)), 1.);` });
+  const edge = inkLine('#0a0d08', 1, view, true), wall = flat(view, { side: 2, depthWrite: false }, { main: `gl_FragColor = vec4(mix(${glsl(dim)}, ${glsl(lit)}, smoothstep(-1.8, 1.4, vP.y)), 1.);` });
   const front = flat(view, { transparent: true, colorWrite: false }, { main: 'gl_FragColor = vec4(1.);' }); // depth only, so just the nearest skin gets the glass
   const pane = stalk => flat(view, { transparent: true, depthWrite: false }, { main: `float rim = pow(1. - abs(dot(n, e)), 1.7)${stalk ? ' * smoothstep(-.18, -.36, vP.y)' : ''}; gl_FragColor = vec4(${glsl(glass)}, ${rim[0]} + ${rim[1]} * rim);` });
   for (const m of body) for (const [mat, order] of [[edge, -2], [wall, -1], [front, 1], [pane(m.name === 'Stalk'), 2]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; g.add(o); }
@@ -193,7 +193,7 @@ async function bones(body) {
 
 // Two flat tones, and parts on the far side sink back into the body's color.
 const SEG = 'float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }';
-const part = (view, dim, lit, sink = 0, extra = '', pose, uniforms) => flat(view, {}, { pose, pre: SEG, main: `vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, crisp(sun + .05)); ${extra} c = mix(c, ${glsl(LOOK[view].wall[1])}, ${sink.toFixed(2)} * smoothstep(.15, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, uniforms);
+const part = (view, dim, lit, sink = 0, extra = '', pose, uniforms, join) => flat(view, {}, { pose, join, pre: SEG, main: `vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, crisp(sun + .05)); ${extra} c = mix(c, ${glsl(LOOK[view].wall[1])}, ${sink.toFixed(2)} * smoothstep(.15, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, uniforms);
 
 // The folds of the brain, from the sketch.
 const FOLDS = [[[262.0,63.1],[262.0,155.3]],[[208.2,75.9],[214.6,76.7],[219.8,78.7],[223.3,82.3],[225.4,87.4],[226.2,93.8]],[[187.8,116.9],[194.7,119.1],[200.8,119.3],[206.4,117.8],[211.6,114.4],[215.9,109.2]],[[223.6,150.2],[224.2,144.5],[226.0,139.9],[229.1,136.3],[233.5,133.8],[239.0,132.2]],[[241.5,86.2],[240.2,92.8],[240.8,98.4],[242.8,103.1],[246.4,106.6],[251.8,109.2]],[[198.0,132.2],[205.7,134.5],[211.7,137.9],[215.9,142.5]],[[315.8,75.9],[309.4,76.7],[304.2,78.7],[300.7,82.3],[298.6,87.4],[297.8,93.8]],[[336.2,116.9],[329.3,119.1],[323.2,119.3],[317.6,117.8],[312.4,114.4],[308.1,109.2]],[[300.4,150.2],[299.8,144.5],[298.0,139.9],[294.9,136.3],[290.5,133.8],[285.0,132.2]],[[282.5,86.2],[283.8,92.8],[283.2,98.4],[281.2,103.1],[277.6,106.6],[272.2,109.2]],[[326.0,132.2],[318.3,134.5],[312.3,137.9],[308.1,142.5]]];
@@ -230,9 +230,11 @@ async function heart(body) {
   const arc = [...Array(9)].map((_, i) => { const w = Math.PI * (1.02 + i * .055); return [268 + 17 * Math.cos(w), 361 + 17 * Math.sin(w)]; });
   const shine = `${UNITS} if (q.z > 20.) { float line = 9.; ${lines([arc])} c = mix(c, vec3(1., .95, .95), crisp(2.9 - line)); }`;
   const paint = {
-    Heart: [part(v, '#f0697a', '#ff7f8a', 0, shine), inkLine('#b8475a', .8, v, false, .0001)], HeartArtery: [part(v, '#ef7a80', '#ff8f96'), inkLine('#b8475a', .8, v, false, .0001)], HeartVein: [part(v, '#7c9ce6', '#94b1f5'), inkLine('#b8475a', .8, v, false, .0001)],
+    Heart: [part(v, '#f0697a', '#ff7f8a', 0, shine + ` c = mix(c, ${glsl('#b8475a')}, crisp(2.6 - vJoin));`, null, {}, true), inkLine('#b8475a', .8, v, false, .0002)],
     Arteries: [part(v, '#f48486', '#ff9a98', .6), inkLine('#e0696d', .4, v, false, 0)], Veins: [part(v, '#93aeea', '#a9c0f7', .6), inkLine('#7f9be0', .4, v, false, 0)],
   };
+  // The two big vessels on top grow out of the trunks, so they share their paint; the heart draws a line where they enter it.
+  paint.HeartArtery = paint.Arteries; paint.HeartVein = paint.Veins;
   const parts = await unpack(heartModel), mid = parts.find(m => m.name === 'Heart').geometry; mid.computeBoundingBox();
   const c = mid.boundingBox.getCenter(V());
   for (const m of parts) { const made = add(m.geometry, ...paint[m.name]); if (m.name === 'Heart') for (const o of made) beating.push([o, c]); }
