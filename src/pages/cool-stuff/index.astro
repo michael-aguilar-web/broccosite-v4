@@ -32,7 +32,7 @@ const formatDate = (date: Date) => new Intl.DateTimeFormat('en', { year: 'numeri
             <span class="cool-stuff-date">{formatDate((item.data.publishedDate ?? item.data.updatedDate)!)}</span>
           )}
           <h2>{item.data.title}</h2>
-          <span class="cool-stuff-arrow" aria-hidden="true">↗</span>
+          <span class="cool-stuff-arrow" aria-hidden="true">→</span>
         </div>
       </a>
     ))}
