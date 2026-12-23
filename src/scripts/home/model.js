@@ -43,14 +43,17 @@ const PAINT = {
       paint = mix(paint, mix(LIME, INK, .54), crisp(5.5 - faint));
       paint = mix(paint, INK, crisp(5.6 - ink));`,
   },
-  // The head and its ears. The hollow of each ear is a soft dark triangle on the front, in the drawing's own units.
+  // The head and its ears. The hollow of each ear is painted dark, in the drawing's own units: a rounded triangle
+  // traced from where the model really dips in, so the paint and the shape line up.
   Head: {
     vary: 'varying float vUnder; varying vec4 vEar;', pass: 'attribute float _under;',
     set: 'vUnder = _under; vEar = vec4(position.xy * vec2(1., -1.) / .007669322 + vec2(247.5007, 261.48485), position.z, normal.z);',
     color: `
       vec3 paint = mix(LEAF, SHADE, crisp(vUnder));
-      float hollow = vEar.x < 247. ? tri(vEar.xy, vec2(109., 51.), vec2(98., 92.), vec2(142., 75.)) : tri(vEar.xy, vec2(387., 53.), vec2(353., 71.), vec2(398., 86.));
-      paint = mix(paint, EAR, crisp(6.5 - hollow) * step(.5, vEar.z) * step(0., vEar.w));`,
+      float hollow = vEar.x < 247. ? tri(vEar.xy, vec2(112., 58.), vec2(102.5, 88.5), vec2(139.5, 77.)) - 6. : tri(vEar.xy, vec2(384.5, 60.), vec2(361.5, 73.), vec2(391.5, 82.)) - 6.;
+      float front = step(.5, vEar.z) * step(0., vEar.w);
+      paint = mix(paint, EAR, crisp(-hollow) * front);
+      calm = smoothstep(34., 14., hollow) * front; // no shadow edges beside the hollow: they'd read as a second one`,
   },
 };
 const glsl = hex => { const c = new T.Color(hex); return `vec3(${[c.r, c.g, c.b].map(v => v.toFixed(5))})`; };
@@ -70,9 +73,9 @@ const toon = part => {
     sh.uniforms.uSpan = views.skin.uSpan;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vary + pass)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n ${set}`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n ${vary}\n${SPAN}\n${CRISP}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n float calm = 0.; ${vary}\n${SPAN}\n${CRISP}`)
       .replace('#include <color_fragment>', `${CUT}\n${color}\n diffuseColor.rgb = paint;`)
-      .replace('#include <gradientmap_pars_fragment>', 'vec3 getGradientIrradiance(vec3 n, vec3 l) { float d = dot(n, l); return vec3(.41 + .295 * crisp(d + .333) + .295 * crisp(d - .333)); }');
+      .replace('#include <gradientmap_pars_fragment>', 'vec3 getGradientIrradiance(vec3 n, vec3 l) { float d = dot(n, l) + calm; return vec3(.41 + .295 * crisp(d + .333) + .295 * crisp(d - .333)); }');
   };
   m.customProgramCacheKey = () => part;
   return m;
