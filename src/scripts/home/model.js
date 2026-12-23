@@ -373,7 +373,8 @@ export async function load() {
 }
 
 // The other scans load after the broccoli is on the page, in the order of the links, two at a time.
-const SCANS = [[['circuit'], circuit], [['nerves'], nerves], [['muscle'], muscles], [['xray', 'fossil'], bones], [['lungs'], lungs], [['heart'], heart], [['film'], film], [['digestion'], digestion]];
+// No link shows the muscles right now, so they don't load. To use them again, add [['muscle'], muscles] here.
+const SCANS = [[['circuit'], circuit], [['nerves'], nerves], [['heart'], heart], [['xray', 'fossil'], bones], [['lungs'], lungs], [['film'], film], [['digestion'], digestion]];
 // warm() gets a scan's shaders ready, so that the page doesn't stutter the first time the scan shows.
 export async function loadScans(body, warm) {
   const next = async () => {
