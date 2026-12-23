@@ -60,26 +60,28 @@
 .home-column h1 a { color: var(--link); text-decoration: none; }
 .home-column h1 a:hover { color: var(--link-hover); }
 
-.home-links { margin: 0; padding: 0; list-style: none; }
+.home-links { --name: clamp(1.5rem, min(var(--links) / 11.4, 5svh), 3.125rem); margin: 0; padding: 0; list-style: none; }
 
 .home-links a {
   display: inline-flex;
   min-height: 1.2em;
   gap: 0.42em;
   align-items: center;
-  font: 700 clamp(1.5rem, min(var(--links) / 11.4, 5svh), 3.125rem)/1 'Quicksand', ui-rounded, sans-serif;
+  font: 700 var(--name)/1 'Quicksand', ui-rounded, sans-serif;
   letter-spacing: -0.04em;
   text-decoration: none;
   transition: opacity 200ms ease, translate 250ms ease;
 }
-.home-links img { width: 0.8em; height: 0.8em; object-fit: contain; }
+/* Down from the middle of the line, toward the middle of the small letters. */
+.home-links img { position: relative; top: 0.06em; width: 0.8em; height: 0.8em; object-fit: contain; }
 .home-links a.is-on { translate: 0.2em 0; }
 .is-scanning .home-links:not(.home-links--inactive) a:not(.is-on) { opacity: 0.4; }
 
 /* The list spreads out to fill the window's height, but never past the broccoli's foot. */
 @media (min-width: 51.26rem) {
-  .home-links:not(.home-links--inactive) { display: flex; max-height: var(--links); flex: 1 1 0; flex-direction: column; }
-  .home-links:not(.home-links--inactive) li { display: flex; flex: 1; align-items: center; }
+  .home-links:not(.home-links--inactive) { display: flex; max-height: var(--links); min-height: calc(9.6 * var(--name)); flex: 1 1 0; flex-direction: column; container-type: size; }
+  /* Eight rows of whole pixels, so that every icon lands on its name the same way. */
+  .home-links:not(.home-links--inactive) li { display: flex; height: round(100cqh / 8, 1px); flex: none; align-items: center; }
 }
 
 /* A small label and a line set the inactive links apart. */
@@ -114,7 +116,7 @@
   .home-column { padding: 0.75rem 0 1.25rem; }
   .home-column h1 { margin: 0; font-size: min(10.6vw, 2.75rem); }
   .home-links:not(.home-links--inactive) { margin-top: auto; padding-top: clamp(11rem, 36svh - 1.75rem, 22rem); }
-  .home-links:not(.home-links--inactive) a { min-height: clamp(2.25rem, 5.1svh, 2.75rem); font-size: 1.6875rem; }
+  .home-links:not(.home-links--inactive) a { min-height: round(clamp(2.25rem, 5.1svh, 2.75rem), 1px); font-size: 1.6875rem; }
   .home-links-heading { width: 100%; margin-top: 0.875rem; }
   .home-links--inactive { width: 100%; justify-content: space-between; }
 }
