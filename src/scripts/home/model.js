@@ -10,10 +10,7 @@ import lungsModel from '../../assets/home/lungs.glb?url';
 import filmModel from '../../assets/home/film.glb?url';
 import filmFrame from '../../assets/home/film-frame.webp?url';
 import circuitModel from '../../assets/home/circuit.glb?url';
-import heat from '../../assets/home/scan-heat.webp?url';
-
-// Scans that aren't modelled yet: a flat drawing, projected onto the front of the model.
-const SKETCH = { heat };
+import digestionModel from '../../assets/home/digestion.glb?url';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const floorShadow = (y, w) => {
@@ -26,7 +23,7 @@ const floorShadow = (y, w) => {
 };
 
 // Each view is drawn only between two heights on the screen, so one can sweep in over another.
-export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'lungs', 'muscle', 'circuit', 'film', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
+export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'lungs', 'digestion', 'muscle', 'circuit', 'film', 'fossil'].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
 const SPAN = 'uniform vec2 uSpan;', CUT = 'if (gl_FragCoord.y < uSpan.x || gl_FragCoord.y >= uSpan.y) discard;';
 // How wide the ink line is, as a share of the canvas.
 export const ink = { uPx: { value: new T.Vector2(1, 1) } };
@@ -102,6 +99,7 @@ const LOOK = {
   nerves: { wall: ['#3f4499', '#5157b3'], glass: '#a9b2f5', line: '#3a3f92' },
   heart: { wall: ['#ffd3cd', '#ffe8e2'], glass: '#fffaf6', line: '#e0696d' },
   lungs: { wall: ['#bfe6d4', '#dff5ea'], glass: '#ffffff', line: '#cf6f85' },
+  digestion: { wall: ['#fbe3bd', '#fff3de'], glass: '#ffffff', line: '#cd6876' },
   film: { wall: ['#b4d8e8', '#def0f7'], glass: '#f4fcff', line: '#2b303b' },
   fossil: { wall: ['#c4aa7c', '#dcc79f'], glass: '#fff3d6', bone: ['#e2cfa6', '#fdf6e4'], line: '#a98f61', hole: '#866c43' },
 };
@@ -217,7 +215,7 @@ async function bones(body) {
 
 // Two flat tones, and parts on the far side sink back into the body's color.
 const SEG = 'float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }';
-const part = (view, dim, lit, sink = 0, extra = '', pose, uniforms, join) => flat(view, {}, { pose, join, pre: SEG, main: `vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, crisp(sun + .05)); ${extra} c = mix(c, ${glsl(LOOK[view].wall[1])}, ${sink.toFixed(2)} * smoothstep(.15, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, uniforms);
+const part = (view, dim, lit, sink = 0, extra = '', pose, uniforms, join) => flat(view, {}, { pose, join, pre: SEG + (uniforms?.uTime ? ' uniform float uTime;' : ''), main: `vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, crisp(sun + .05)); ${extra} c = mix(c, ${glsl(LOOK[view].wall[1])}, ${sink.toFixed(2)} * smoothstep(.15, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, uniforms);
 
 // The folds of the brain, from the sketch.
 const FOLDS = [[[262.0,63.1],[262.0,155.3]],[[208.2,75.9],[214.6,76.7],[219.8,78.7],[223.3,82.3],[225.4,87.4],[226.2,93.8]],[[187.8,116.9],[194.7,119.1],[200.8,119.3],[206.4,117.8],[211.6,114.4],[215.9,109.2]],[[223.6,150.2],[224.2,144.5],[226.0,139.9],[229.1,136.3],[233.5,133.8],[239.0,132.2]],[[241.5,86.2],[240.2,92.8],[240.8,98.4],[242.8,103.1],[246.4,106.6],[251.8,109.2]],[[198.0,132.2],[205.7,134.5],[211.7,137.9],[215.9,142.5]],[[315.8,75.9],[309.4,76.7],[304.2,78.7],[300.7,82.3],[298.6,87.4],[297.8,93.8]],[[336.2,116.9],[329.3,119.1],[323.2,119.3],[317.6,117.8],[312.4,114.4],[308.1,109.2]],[[300.4,150.2],[299.8,144.5],[298.0,139.9],[294.9,136.3],[290.5,133.8],[285.0,132.2]],[[282.5,86.2],[283.8,92.8],[283.2,98.4],[281.2,103.1],[277.6,106.6],[272.2,109.2]],[[326.0,132.2],[318.3,134.5],[312.3,137.9],[308.1,142.5]]];
@@ -280,6 +278,27 @@ async function lungs(body) {
   }
   ready.add(v);
 }
+// Digestion: a happy stomach that blinks and gently squishes, with one long gut winding round behind it and down the stalk.
+const squishing = [];
+export const squish = t => { const s = .022 * Math.sin(t * 1.9); for (const [o, mid] of squishing) { o.scale.set(1 + s, 1 - s, 1 + s); o.position.copy(mid).multiply(V(-s, s, -s)); } };
+async function digestion(body) {
+  const v = 'digestion', add = shell(body, v, ['.0', '.05']), smile = [[276, 198], [280, 206], [287, 204], [292, 198], [298, 203], [305, 201], [307, 195]];
+  const round = pts => pts.slice(0, -1).flatMap((p, i) => { const a = pts[i - 1] ?? p, c = pts[i + 1], d = pts[i + 2] ?? c; return [0, .25, .5, .75].map(t => [0, 1].map(k => .5 * (2 * p[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * p[k] + 4 * c[k] - d[k]) * t * t + (3 * p[k] - a[k] - 3 * c[k] + d[k]) * t ** 3))); }).concat([pts.at(-1)]);
+  const face = `${UNITS} if (q.z > 46.) { float line = 9., shine = 9.; ${lines([round(smile)])} ${lines([round([[332, 158], [345, 162], [354, 171], [357, 184]])], 'shine')}
+    float open = 1. - .9 * smoothstep(.045, .02, abs(fract(uTime * .23) - .5)); vec2 a = q.xy - vec2(262., 190.), b = q.xy - vec2(312., 184.);
+    float eyes = min(length(a / vec2(1., open)), length(b / vec2(1., open))) - 5.8; c = mix(c, ${glsl('#ffd3c8')}, crisp(4.6 - shine)); c = mix(c, ${glsl('#7c3a34')}, max(crisp(2.4 - line), crisp(-eyes))); }`;
+  const rim = inkLine('#cd6876', .55, v, false, 0), gut = ['#f893a2', '#ffb0b8', .5], edge = `c = mix(c, ${glsl('#c8764a')}, crisp(1.9 - vJoin));`; // edge: a line where a tube enters the stomach
+  const paint = {
+    Stomach: [part(v, '#f58b7c', '#ffa292', 0, face, null, { uTime: clock }), inkLine('#c8764a', .8, v, false, -.00006)],
+    Pipe: [part(v, '#f3ad8c', '#ffc4a8', 0, edge, null, {}, true), inkLine('#c8764a', .6, v, false, 0)],
+    GutUpper: [part(v, ...gut, edge, null, {}, true), rim], GutLower: [part(v, ...gut), rim],
+  };
+  for (const m of await unpack(digestionModel)) {
+    const made = add(m.geometry, ...paint[m.name]);
+    if (m.name === 'Stomach') { m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(V()); for (const o of made) squishing.push([o, c]); }
+  }
+  ready.add(v);
+}
 
 // Circuit board: the skin becomes the board, with real raised traces, pads and chips on it. Light runs along the traces.
 async function circuit(body) {
@@ -300,13 +319,13 @@ async function circuit(body) {
   ready.add(v);
 }
 
-// Film: one long strip floating in a pale blue fluid. The broccoli blinks from frame to frame, like real film.
-// The strip itself doesn't run, or it would seem to come out of nowhere at its ends; the blink travels along it instead.
+// Film: one long strip floating in a pale blue fluid. It's a still piece of film: the pictures never change,
+// but follow the frames along it and the broccoli blinks. Only the strip itself drifts.
 // Bubbles: x, z, size, then where they fade out and where they start, in the drawing's units. All stay clear of the strip and the skin.
 const BUBBLES = [[239,3,6.5,62,284], [219,33,4,50,278], [318,17,3,44,278], [199,2,5,56,278], [280,3,8,56,284], [111,78,5,56,284], [391,77,4,62,248], [141,-109,4,92,278], [92,-44,3,146,302], [324,-125,5,92,242], [270,-39,4,68,290], [360,-105,4,98,236], [413,-68,3,122,266], [369,104,5,104,242], [283,44,5,344,470], [180,-127,5,98,236], [185,124,4,122,242], [314,-56,7,188,290]];
 const frames = pic => {
   // The site's own icon, untouched while its eyes are open. 0 is open and 1 is shut; a blink dips the head a little.
-  const SHUT = [0, .5, 1, 1, .5], S = 256, pad = document.createElement('canvas'), x = pad.getContext('2d'); pad.width = S * SHUT.length; pad.height = S;
+  const SHUT = [0, 0, 0, .3, .65, 1, 1, .65, .3], S = 256, pad = document.createElement('canvas'), x = pad.getContext('2d'); pad.width = S * SHUT.length; pad.height = S;
   SHUT.forEach((shut, i) => {
     const k = S * .95 / 1000, squash = .035 * shut;
     x.save(); x.translate(S * (i + .5), S * .5 + 470 * k); x.scale(k * (1 + squash * .6), k * (1 - squash)); x.translate(-487, -980);
@@ -314,7 +333,7 @@ const frames = pic => {
     if (shut) for (const [u, w] of [[340, 395], [717, 371]]) {
       x.fillStyle = '#267a00'; x.beginPath(); x.arc(u, w, 50, 0, 7); x.fill();
       x.fillStyle = x.strokeStyle = '#000'; x.lineWidth = 28; x.lineCap = 'round'; x.beginPath();
-      if (shut === 1) { x.arc(u, w - 28, 44, .14 * Math.PI, .86 * Math.PI); x.stroke(); } else { x.ellipse(u, w + 14, 45, 20, 0, 0, 7); x.fill(); }
+      if (shut === 1) { x.arc(u, w - 28, 44, .14 * Math.PI, .86 * Math.PI); x.stroke(); } else { x.ellipse(u, w + 24 * shut, 46, 45 * (1 - .85 * shut), 0, 0, 7); x.fill(); }
     }
     x.restore();
   });
@@ -331,10 +350,10 @@ async function film(body) {
     pose: 'at += vec3(sin(at.y * 1.7 + uTime * .55) * .022, sin(at.x * 1.4 + at.z + uTime * .7) * .036, cos(at.y * 1.9 + uTime * .45) * .022);',
     main: `float u = vFilm.x * .88133, s = vFilm.y * 24.;
     vec2 h = abs(vec2((fract(u / 9.) - .5) * 9., abs(s) - 19.6)) - vec2(1.6, 1.3); if (length(max(h, 0.)) < .9) discard;
-    float cell = floor(u / 36.), step = mod(cell - floor(uTime * 5.), 13.); step = step < ${N}. ? step : 0.; vec2 f = vec2(fract(u / 36.) * 36. - 18., s), b = abs(f) - vec2(13.6, 13.1); float frame = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - 2.;
+    float cell = floor(u / 36.); vec2 f = vec2(fract(u / 36.) * 36. - 18., s), b = abs(f) - vec2(13.6, 13.1); float frame = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - 2.;
     float lit = crisp(abs(sun) - .25), tint = mod(cell, 3.); vec3 back = tint < .5 ? ${glsl('#ff9d52')} : tint < 1.5 ? ${glsl('#7fdca0')} : ${glsl('#5fb4f2')};
     f = clamp(f / 31. + .5, 0., 1.); vec2 at = 1. - f, one = vec2(1. / ${N}., 1.), dx = dFdx(vFilm * vec2(${(px * .8889).toFixed(5)}, ${(24 * px).toFixed(5)})), dy = dFdy(vFilm * vec2(${(px * .8889).toFixed(5)}, ${(24 * px).toFixed(5)}));
-    vec4 art = textureGrad(uArt, vec2((step + at.x) / ${N}., at.y), dx * one, dy * one);
+    vec4 art = textureGrad(uArt, vec2((mod(cell, ${N}.) + at.x) / ${N}., at.y), dx * one, dy * one);
     vec3 c = mix(back, art.rgb, crisp(art.a - .5)); c = mix(${glsl('#1f232c')}, c, crisp(-frame)); c *= mix(.86, 1., lit);
     c = mix(c, ${glsl(LOOK.film.wall[1])}, .56 * smoothstep(.2, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, { uArt: { value: art }, uTime: clock });
   for (const m of await unpack(filmModel)) add(m.geometry, strip);
@@ -374,21 +393,7 @@ export async function load() {
   const body = meshes.filter(m => !/Eye|Mouth/.test(m.name));
   for (const v in views) if (v !== 'skin') { views[v].group.visible = false; g.add(views[v].group); }
   for (const m of body) for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#f28d8a')}, 1.);` }), -1], [muscle(m.name === 'Stalk'), 0]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; views.muscle.group.add(o); }
-  ready.add('muscle'); sketches(body);
-  for (const scan of [bones, nerves, heart, lungs, circuit, film]) scan(body).catch(() => {}); // a scan that fails to load just stays off
+  ready.add('muscle');
+  for (const scan of [bones, nerves, heart, lungs, digestion, circuit, film]) scan(body).catch(() => {}); // a scan that fails to load just stays off
   return { g, eyes, body };
-}
-
-// The flat drawings: each covers the body from edge to edge, seen from the front.
-function sketches(body) {
-  const box = new T.Vector2(1e9, -1e9), boy = new T.Vector2(1e9, -1e9);
-  for (const m of body) { const p = m.geometry.attributes.position; for (let k = 0; k < p.count; k++) { box.x = Math.min(box.x, p.getX(k)); box.y = Math.max(box.y, p.getX(k)); boy.x = Math.min(boy.x, p.getY(k)); boy.y = Math.max(boy.y, p.getY(k)); } }
-  for (const [v, file] of Object.entries(SKETCH)) {
-    const uTex = { value: null }, img = new Image();
-    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 1000; c.getContext('2d').drawImage(img, 0, 0); const t = new T.CanvasTexture(c); t.anisotropy = 4; uTex.value = t; ready.add(v); }; img.src = file;
-    const mat = flat(v, {}, { pre: 'uniform sampler2D uTex;', main: `
-      vec2 at = vec2(mix(65., 890., (vP.x - ${box.x.toFixed(4)}) / ${(box.y - box.x).toFixed(4)}), mix(920., 84., (vP.y - ${boy.x.toFixed(4)}) / ${(boy.y - boy.x).toFixed(4)})) / 1000.;
-      vec3 c = texture2D(uTex, vec2(at.x, 1. - at.y)).rgb; c = pow(c, vec3(2.2)) * mix(.9, 1., crisp(sun + .15)); gl_FragColor = vec4(c, 1.);` }, { uTex });
-    for (const m of body) for (const [k, order] of [[inkLine('#0a0d08', 1, v, true), -2], [mat, 0]]) { const o = new T.Mesh(m.geometry, k); o.renderOrder = order; views[v].group.add(o); }
-  }
 }
