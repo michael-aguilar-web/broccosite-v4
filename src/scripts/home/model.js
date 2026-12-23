@@ -44,16 +44,21 @@ const PAINT = {
       paint = mix(paint, mix(LIME, INK, .54), crisp(5.5 - faint));
       paint = mix(paint, INK, crisp(5.6 - ink));`,
   },
-  // The head and its ears. The hollow of each ear is painted dark, in the drawing's own units: a rounded triangle
-  // traced from where the model really dips in, so the paint and the shape line up.
+  // The head and its ears. The hollow of each ear gets a soft shadow, darkest under the tip and
+  // fading into the head, laid over where the model really dips in. In the drawing's own units.
   Head: {
-    vary: 'varying float vUnder; varying vec4 vEar;', pass: 'attribute float _under;',
-    set: 'vUnder = _under; vEar = vec4(position.xy * vec2(1., -1.) / .007669322 + vec2(247.5007, 261.48485), position.z, normal.z);',
+    vary: 'varying float vUnder, vFace; varying vec4 vEar;', pass: 'attribute float _under;',
+    set: 'vUnder = _under; vEar = vec4(position.xy * vec2(1., -1.) / .007669322 + vec2(247.5007, 261.48485), position.z, normal.z); vFace = normalize(modelViewMatrix[2].xyz).z;',
     color: `
       vec3 paint = mix(LEAF, SHADE, crisp(vUnder));
-      float hollow = vEar.x < 247. ? tri(vEar.xy, vec2(112., 58.), vec2(102.5, 88.5), vec2(139.5, 77.)) - 6. : tri(vEar.xy, vec2(384.5, 60.), vec2(361.5, 73.), vec2(391.5, 82.)) - 6.;
+      float hollow = vEar.x < 247. ? tri(vEar.xy, vec2(110., 53.), vec2(99., 96.), vec2(146., 80.)) - 6. : tri(vEar.xy, vec2(386., 56.), vec2(357., 75.), vec2(395., 90.)) - 6.;
       float front = step(.5, vEar.z) * step(0., vEar.w);
-      paint = mix(paint, EAR, crisp(-hollow) * front);
+      paint = mix(paint, EAR, .5 * smoothstep(7., -9., hollow) * smoothstep(100., 60., vEar.y) * front);
+      // Like the icon, each side of an ear runs on into the head as a short thick stroke with a round end.
+      // It's a line for the front view, so it shrinks away as the broccoli turns.
+      vec3 q = vec3(vEar.xy, vEar.z / .007669322 - 5.98715) * vec3(1., 1., .5);
+      float tail = vEar.x < 247. ? min(bar(q, vec3(146., 54.5, 43.), vec3(164., 77., 45.0)), bar(q, vec3(79.5, 83., 45.), vec3(87., 109., 48.0))) : min(bar(q, vec3(356., 52.5, 41.), vec3(343., 70.5, 43.5)), bar(q, vec3(411.5, 67., 44.), vec3(409., 92., 49.0)));
+      paint = mix(paint, INK, crisp(6.5 * smoothstep(.88, .965, vFace) - 1. - tail) * step(.88, vFace));
       calm = smoothstep(34., 14., hollow) * front; // no shadow edges beside the hollow: they'd read as a second one`,
   },
 };
@@ -63,6 +68,7 @@ const CRISP = `
   float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }
   float groove(float across, float y, float from, float to) { return length(vec2(across, max(0., max(from - y, y - to)))); }
   float side(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
+  float bar(vec3 p, vec3 a, vec3 b) { vec3 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
   float turn(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
   float tri(vec2 p, vec2 a, vec2 b, vec2 c) { // distance to a triangle, negative inside
     float d = min(side(p, a, b), min(side(p, b, c), side(p, c, a))), u = turn(p, a, b), v = turn(p, b, c), w = turn(p, c, a);
@@ -84,14 +90,15 @@ const toon = part => {
 // The ink line is the same shape again, pushed out by a fixed number of pixels and seen from behind.
 // back: how far behind its shape a line sits. Shapes that pass close to each other need 0, or a line slips behind its neighbor.
 // It shrinks with distance, because on phones the broccoli is drawn farther away and depths there are packed closer together.
-const inkLine = (color = '#0a0d08', width = 1, view, under = false, back = .0012) => {
+// ears: whether the line gets thicker round the ears, as it does in the icon. The body's own outline does.
+const inkLine = (color = '#0a0d08', width = 1, view, under = false, back = .0012, ears = view && width === 1) => {
   const m = new T.MeshBasicMaterial({ color, side: T.BackSide, depthTest: !under, depthWrite: !under });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, ink, view && { uSpan: views[view].uSpan });
     if (view) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SPAN).replace('#include <color_fragment>', '#include <color_fragment>\n' + CUT);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 uPx;\n#include <common>').replace('#include <project_vertex>', `#include <project_vertex>\n vec3 vn = normalize(normalMatrix * normal); float edge = length(vn.xy); gl_Position.xy += vn.xy / max(edge, .001) * smoothstep(.35, .8, edge) * uPx * ${width.toFixed(2)} * gl_Position.w; gl_Position.z += ${back.toFixed(5)} * min(1., 64. / (gl_Position.w * gl_Position.w)) * gl_Position.w;`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 uPx;\n#include <common>').replace('#include <project_vertex>', `#include <project_vertex>\n vec3 vn = normalize(normalMatrix * normal); float edge = length(vn.xy); gl_Position.xy += vn.xy / max(edge, .001) * smoothstep(.35, .8, edge) * uPx * ${width.toFixed(2)}${ears ? ' * (1. + 1.3 * max(smoothstep(.5, .3, distance(position, vec3(-1.016, 1.468, .66))), smoothstep(.46, .28, distance(position, vec3(1.02, 1.468, .66)))))' : ''} * gl_Position.w; gl_Position.z += ${back.toFixed(5)} * min(1., 64. / (gl_Position.w * gl_Position.w)) * gl_Position.w;`);
   };
-  m.customProgramCacheKey = () => `ink${width}${view}${back}`;
+  m.customProgramCacheKey = () => `ink${width}${view}${back}${ears}`;
   return m;
 };
 // What you see inside: a back wall, bones, and a thin glassy skin in front.
@@ -299,19 +306,20 @@ async function circuit(body) {
 }
 
 // Film: one long strip floating in a pale blue fluid. The broccoli blinks from frame to frame, like real film.
+// The strip itself doesn't run, or it would seem to come out of nowhere at its ends; the blink travels along it instead.
 // Bubbles: x, z, size, then where they fade out and where they start, in the drawing's units. All stay clear of the strip and the skin.
 const BUBBLES = [[239,3,6.5,62,284], [219,33,4,50,278], [318,17,3,44,278], [199,2,5,56,278], [280,3,8,56,284], [111,78,5,56,284], [391,77,4,62,248], [141,-109,4,92,278], [92,-44,3,146,302], [324,-125,5,92,242], [270,-39,4,68,290], [360,-105,4,98,236], [413,-68,3,122,266], [369,104,5,104,242], [283,44,5,344,470], [180,-127,5,98,236], [185,124,4,122,242], [314,-56,7,188,290]];
 const frames = pic => {
-  // 0 is wide open and 1 is shut. The body squashes a little with each blink, then stretches back.
-  const SHUT = [0, 0, .5, 1, 1, .5, 0, 0], S = 256, pad = document.createElement('canvas'), x = pad.getContext('2d'); pad.width = S * SHUT.length; pad.height = S;
+  // The site's own icon, untouched while its eyes are open. 0 is open and 1 is shut; a blink dips the head a little.
+  const SHUT = [0, .5, 1, 1, .5], S = 256, pad = document.createElement('canvas'), x = pad.getContext('2d'); pad.width = S * SHUT.length; pad.height = S;
   SHUT.forEach((shut, i) => {
-    const k = S * 1.16 / 1000, squash = .07 * shut - (i === 6 ? .035 : 0);
-    x.save(); x.beginPath(); x.rect(S * i, 0, S, S); x.clip(); x.translate(S * (i + .5), S * .05 + 855 * k); x.scale(k * (1 + squash * .6), k * (1 - squash)); x.translate(-487, -905);
+    const k = S * .95 / 1000, squash = .035 * shut;
+    x.save(); x.translate(S * (i + .5), S * .5 + 470 * k); x.scale(k * (1 + squash * .6), k * (1 - squash)); x.translate(-487, -980);
     x.drawImage(pic, 0, 0, 1000, 1000);
-    for (const [u, w] of [[340, 395], [717, 371]]) {
+    if (shut) for (const [u, w] of [[340, 395], [717, 371]]) {
       x.fillStyle = '#267a00'; x.beginPath(); x.arc(u, w, 50, 0, 7); x.fill();
-      x.fillStyle = x.strokeStyle = '#0a0d08'; x.lineWidth = 32; x.lineCap = 'round'; x.beginPath();
-      if (shut === 1) { x.arc(u, w - 34, 66, .16 * Math.PI, .84 * Math.PI); x.stroke(); } else { x.ellipse(u, w + 24 * shut, 70, 70 * (1 - .62 * shut), 0, 0, 7); x.fill(); }
+      x.fillStyle = x.strokeStyle = '#000'; x.lineWidth = 28; x.lineCap = 'round'; x.beginPath();
+      if (shut === 1) { x.arc(u, w - 28, 44, .14 * Math.PI, .86 * Math.PI); x.stroke(); } else { x.ellipse(u, w + 14, 45, 20, 0, 0, 7); x.fill(); }
     }
     x.restore();
   });
@@ -326,13 +334,13 @@ async function film(body) {
   const strip = flat(v, { side: 2 }, { film: true, pre: 'uniform sampler2D uArt; uniform float uTime;',
     // The strip drifts by up to .05 of the 9 units (.07) it has to spare.
     pose: 'at += vec3(sin(at.y * 1.7 + uTime * .55) * .022, sin(at.x * 1.4 + at.z + uTime * .7) * .036, cos(at.y * 1.9 + uTime * .45) * .022);',
-    main: `float u = vFilm.x * .8889 + uTime * 7., s = vFilm.y * 24.;
+    main: `float u = vFilm.x * .88133, s = vFilm.y * 24.;
     vec2 h = abs(vec2((fract(u / 9.) - .5) * 9., abs(s) - 19.6)) - vec2(1.6, 1.3); if (length(max(h, 0.)) < .9) discard;
-    float cell = floor(u / 36.); vec2 f = vec2(fract(u / 36.) * 36. - 18., s), b = abs(f) - vec2(13.6, 13.1); float frame = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - 2.;
+    float cell = floor(u / 36.), step = mod(cell - floor(uTime * 5.), 13.); step = step < ${N}. ? step : 0.; vec2 f = vec2(fract(u / 36.) * 36. - 18., s), b = abs(f) - vec2(13.6, 13.1); float frame = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - 2.;
     float lit = crisp(abs(sun) - .25), tint = mod(cell, 3.); vec3 back = tint < .5 ? ${glsl('#ff9d52')} : tint < 1.5 ? ${glsl('#7fdca0')} : ${glsl('#5fb4f2')};
     f = clamp(f / 31. + .5, 0., 1.); vec2 at = 1. - f, one = vec2(1. / ${N}., 1.), dx = dFdx(vFilm * vec2(${(px * .8889).toFixed(5)}, ${(24 * px).toFixed(5)})), dy = dFdy(vFilm * vec2(${(px * .8889).toFixed(5)}, ${(24 * px).toFixed(5)}));
-    vec4 art = textureGrad(uArt, vec2((mod(cell, ${N}.) + at.x) / ${N}., at.y), dx * one, dy * one);
-    vec3 c = mix(back, pow(art.rgb, vec3(.58)), crisp(art.a - .5)); /* brighter green, so the eyes show at this size */ c = mix(${glsl('#1f232c')}, c, crisp(-frame)); c *= mix(.86, 1., lit);
+    vec4 art = textureGrad(uArt, vec2((step + at.x) / ${N}., at.y), dx * one, dy * one);
+    vec3 c = mix(back, art.rgb, crisp(art.a - .5)); c = mix(${glsl('#1f232c')}, c, crisp(-frame)); c *= mix(.86, 1., lit);
     c = mix(c, ${glsl(LOOK.film.wall[1])}, .56 * smoothstep(.2, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, { uArt: { value: art }, uTime: clock });
   for (const m of await unpack(filmModel)) add(m.geometry, strip);
   views[v].group.add(bubbles(v));
