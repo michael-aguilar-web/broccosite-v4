@@ -47,18 +47,13 @@ const PAINT = {
   // The head and its ears. The hollow of each ear gets a soft shadow, darkest under the tip and
   // fading into the head, laid over where the model really dips in. In the drawing's own units.
   Head: {
-    vary: 'varying float vUnder, vFace; varying vec4 vEar;', pass: 'attribute float _under;',
-    set: 'vUnder = _under; vEar = vec4(position.xy * vec2(1., -1.) / .007669322 + vec2(247.5007, 261.48485), position.z, normal.z); vFace = normalize(modelViewMatrix[2].xyz).z;',
+    vary: 'varying float vUnder; varying vec4 vEar;', pass: 'attribute float _under;',
+    set: 'vUnder = _under; vEar = vec4(position.xy * vec2(1., -1.) / .007669322 + vec2(247.5007, 261.48485), position.z, normal.z);',
     color: `
       vec3 paint = mix(LEAF, SHADE, crisp(vUnder));
       float hollow = vEar.x < 247. ? tri(vEar.xy, vec2(110., 53.), vec2(99., 96.), vec2(146., 80.)) - 6. : tri(vEar.xy, vec2(386., 56.), vec2(357., 75.), vec2(395., 90.)) - 6.;
       float front = step(.5, vEar.z) * step(0., vEar.w);
-      paint = mix(paint, EAR, .5 * smoothstep(7., -9., hollow) * smoothstep(100., 60., vEar.y) * front);
-      // Like the icon, each side of an ear runs on into the head as a short thick stroke with a round end.
-      // It's a line for the front view, so it shrinks away as the broccoli turns.
-      vec3 q = vec3(vEar.xy, vEar.z / .007669322 - 5.98715) * vec3(1., 1., .5);
-      float tail = vEar.x < 247. ? min(bar(q, vec3(146., 54.5, 43.), vec3(164., 77., 45.0)), bar(q, vec3(79.5, 83., 45.), vec3(87., 109., 48.0))) : min(bar(q, vec3(356., 52.5, 41.), vec3(343., 70.5, 43.5)), bar(q, vec3(411.5, 67., 44.), vec3(409., 92., 49.0)));
-      paint = mix(paint, INK, crisp(6.5 * smoothstep(.88, .965, vFace) - 1. - tail) * step(.88, vFace));
+      paint = mix(paint, EAR, .8 * smoothstep(6., -8., hollow) * smoothstep(106., 62., vEar.y) * front);
       calm = smoothstep(34., 14., hollow) * front; // no shadow edges beside the hollow: they'd read as a second one`,
   },
 };
@@ -68,7 +63,6 @@ const CRISP = `
   float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }
   float groove(float across, float y, float from, float to) { return length(vec2(across, max(0., max(from - y, y - to)))); }
   float side(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
-  float bar(vec3 p, vec3 a, vec3 b) { vec3 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
   float turn(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
   float tri(vec2 p, vec2 a, vec2 b, vec2 c) { // distance to a triangle, negative inside
     float d = min(side(p, a, b), min(side(p, b, c), side(p, c, a))), u = turn(p, a, b), v = turn(p, b, c), w = turn(p, c, a);
@@ -90,15 +84,14 @@ const toon = part => {
 // The ink line is the same shape again, pushed out by a fixed number of pixels and seen from behind.
 // back: how far behind its shape a line sits. Shapes that pass close to each other need 0, or a line slips behind its neighbor.
 // It shrinks with distance, because on phones the broccoli is drawn farther away and depths there are packed closer together.
-// ears: whether the line gets thicker round the ears, as it does in the icon. The body's own outline does.
-const inkLine = (color = '#0a0d08', width = 1, view, under = false, back = .0012, ears = view && width === 1) => {
+const inkLine = (color = '#0a0d08', width = 1, view, under = false, back = .0012) => {
   const m = new T.MeshBasicMaterial({ color, side: T.BackSide, depthTest: !under, depthWrite: !under });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, ink, view && { uSpan: views[view].uSpan });
     if (view) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SPAN).replace('#include <color_fragment>', '#include <color_fragment>\n' + CUT);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 uPx;\n#include <common>').replace('#include <project_vertex>', `#include <project_vertex>\n vec3 vn = normalize(normalMatrix * normal); float edge = length(vn.xy); gl_Position.xy += vn.xy / max(edge, .001) * smoothstep(.35, .8, edge) * uPx * ${width.toFixed(2)}${ears ? ' * (1. + 1.3 * max(smoothstep(.5, .3, distance(position, vec3(-1.016, 1.468, .66))), smoothstep(.46, .28, distance(position, vec3(1.02, 1.468, .66)))))' : ''} * gl_Position.w; gl_Position.z += ${back.toFixed(5)} * min(1., 64. / (gl_Position.w * gl_Position.w)) * gl_Position.w;`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 uPx;\n#include <common>').replace('#include <project_vertex>', `#include <project_vertex>\n vec3 vn = normalize(normalMatrix * normal); float edge = length(vn.xy); gl_Position.xy += vn.xy / max(edge, .001) * smoothstep(.35, .8, edge) * uPx * ${width.toFixed(2)} * gl_Position.w; gl_Position.z += ${back.toFixed(5)} * min(1., 64. / (gl_Position.w * gl_Position.w)) * gl_Position.w;`);
   };
-  m.customProgramCacheKey = () => `ink${width}${view}${back}${ears}`;
+  m.customProgramCacheKey = () => `ink${width}${view}${back}`;
   return m;
 };
 // What you see inside: a back wall, bones, and a thin glassy skin in front.
