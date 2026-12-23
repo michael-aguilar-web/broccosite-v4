@@ -7,7 +7,7 @@
 <script is:inline>
   (() => {
     const IN_OUT = 'cubic-bezier(0.65, 0, 0.35, 1)', SETTLE = 'cubic-bezier(0.45, 0, 0.15, 1)';
-    // Every page change keeps the same beat, counted in ms from the click: the old page clears out while the next one loads, and the new page comes in at ENTER.
+    // Every page change keeps the same beat, counted in ms: the old page clears out until GO, and the new one comes in at ENTER.
     const GO = 150, ENTER = 240;
     const now = () => performance.timeOrigin + performance.now();
     const isSeen = (el) => { const { top, bottom } = el.getBoundingClientRect(); return bottom > 0 && top < innerHeight; };
@@ -59,24 +59,48 @@
     const spread = (list, total) => (i) => list.length > 1 ? (i / (list.length - 1)) * total : 0;
 
     const remember = (time) => { try { sessionStorage.leftAt = time; } catch {} };
-    let leaving = 0;
-    const stay = () => { clearTimeout(leaving); leaving = 0; clean(); };
+    let trip = 0, headed = '', leaving = false;
+    const stay = () => { trip++; headed = ''; leaving = false; clean(); };
+    const after = (ms) => new Promise((done) => setTimeout(done, ms));
 
-    // The old page starts to clear out right on the click, not once the next page is there.
-    addEventListener('click', (e) => {
+    // Gets the next page into the browser's cache, and starts on the pictures at its top.
+    const fetchPage = async (url) => {
+      const page = new DOMParser().parseFromString(await (await fetch(url)).text(), 'text/html');
+      for (const img of [...page.querySelectorAll('main img:not([loading=lazy])')].slice(0, 4)) {
+        const copy = new Image(); for (const name of ['sizes', 'srcset', 'src']) if (img.hasAttribute(name)) copy.setAttribute(name, img.getAttribute(name));
+      }
+    };
+
+    addEventListener('click', async (e) => {
       const a = e.target.closest?.('a[href]');
-      if (!a || leaving || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !('onpagereveal' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !('onpagereveal' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const to = new URL(a.href), isFile = /\.\w+$/.test(to.pathname) && !to.pathname.endsWith('.html');
       if (to.origin !== location.origin || to.pathname === location.pathname || isFile || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
-      e.preventDefault(); stay(); remember(now());
-      const h1 = document.querySelector('main h1'), leave = (el, frame, options) => { const m = el.animate(frame, { easing: IN_OUT, fill: 'both', ...options }); cleanup.push(() => m.cancel()); };
-      partsOf(h1).forEach((el) => leave(el, { opacity: 0 }, { duration: 150 }));
+      e.preventDefault();
+      if (headed === to.href) return;
+      stay(); headed = to.href;
+      const mine = trip, h1 = document.querySelector('main h1'), parts = partsOf(h1);
+      const leave = (el, frame, options) => { const m = el.animate(frame, { easing: IN_OUT, fill: 'both', ...options }); cleanup.push(() => m.cancel()); };
+
+      // The next page is usually there already. If not, this one stays, dimmed, until it is.
+      const page = fetchPage(to).catch(() => {}), isHere = await Promise.race([page.then(() => true), after(60)]);
+      if (mine !== trip) return;
+      if (!isHere) {
+        [h1, ...parts].forEach((el) => el && leave(el, { opacity: 0.4 }, { duration: 200 }));
+        await Promise.race([page, after(10000)]);
+        if (mine !== trip) return;
+      }
+
+      // Then it clears out, and the next one comes in on the same beat every time.
+      leaving = true; remember(now());
+      parts.forEach((el) => leave(el, { opacity: 0 }, { duration: 150 }));
       if (h1 && isSeen(h1)) {
         const { letters, undo } = split(h1), at = spread(letters, 32); cleanup.push(undo);
         letters.forEach((l, i) => leave(l, { transform: 'translateY(-0.28em)', opacity: 0 }, { duration: 128, delay: at(i) }));
       }
-      setTimeout(() => { location.href = to; }, GO);
-      leaving = setTimeout(stay, 5000); // in case the next page never comes
+      await after(GO); if (mine !== trip) return;
+      location.href = to;
+      await after(10000); if (mine === trip) stay(); // in case it never comes
     });
 
     addEventListener('pageswap', (e) => {
@@ -111,16 +135,22 @@
       const parts = partsOf(h1), at = spread(parts, 112);
       parts.forEach((el, i) => enter(el, { translate: '0 24px' }, { translate: '0 0' }, { duration: 448, delay: waits(el) ? 112 : at(i), fill: 'backwards' }));
 
-      // The new page waits for its moment, and for its fonts and pictures, so nothing pops in halfway.
-      const pictures = [...document.querySelectorAll('main img')].filter(isSeen).map((img) => img.decode().catch(() => {}));
-      const loaded = Promise.race([Promise.all([document.fonts.ready, ...pictures]), new Promise((done) => setTimeout(done, 300))]);
+      // A picture that isn't here yet fades in when it is.
+      for (const img of document.querySelectorAll('main img')) {
+        if (img.complete || !isSeen(img)) continue;
+        const fade = img.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-in-out' });
+        fade.pause(); img.decode().catch(() => {}).then(() => fade.play());
+      }
+
+      // The new page waits for its moment, and for its fonts, so the letters don't change halfway.
+      const loaded = Promise.race([document.fonts.ready, after(300)]);
       let leftAt = now(); try { leftAt = +sessionStorage.leftAt || leftAt; } catch {}
       e.viewTransition.ready.then(() => {
         const all = document.getAnimations().filter((a) => mine.includes(a) || a.effect?.pseudoElement?.startsWith('::view-transition'));
         const out = all.filter((a) => a.effect.pseudoElement?.startsWith('::view-transition-old(letter-')), at = spread(out, 40);
         for (const a of out) a.effect.updateTiming({ delay: at(+a.effect.pseudoElement.match(/\d+/)[0]) });
         const wait = all.filter((a) => !out.includes(a)); wait.forEach((a) => a.pause());
-        Promise.all([loaded, new Promise((done) => setTimeout(done, leftAt + ENTER - now()))]).then(() => { fit(); wait.forEach((a) => a.play()); });
+        Promise.all([loaded, after(leftAt + ENTER - now())]).then(() => { fit(); wait.forEach((a) => a.play()); });
       }, () => {});
 
       // The browser's own part ends before the last letters land, so tidy up only once everything is still.
