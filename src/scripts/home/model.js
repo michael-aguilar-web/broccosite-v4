@@ -178,24 +178,24 @@ const SHADE = ([high, wide]) => `float dome = 1. - clamp(s / ${wide}., 0., 1.), 
       vec3 px = dFdx(-vE), py = dFdy(-vE), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
       n = normalize(abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2)); sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4)));
       c *= mix(vec3(.93, .80, .79), vec3(1.), soft(.0, .26, sun));
-      c = mix(c, ${glsl('#ffd9cc')}, .55 * tall * soft(.7, 1., sun));
-      c = mix(c, ${glsl('#e07f79')}, .5 * soft(9., 1., s));
-      c = mix(${glsl('#d4736f')}, c, crisp(s - 1.3));`;
+      c = mix(c, ${glsl('#f7a89c')}, .55 * tall * soft(.7, 1., sun));
+      c = mix(c, ${glsl('#b5464a')}, .5 * soft(9., 1., s));
+      c = mix(${glsl('#a03b42')}, c, crisp(s - 1.3));`;
 const muscle = stalk => {
   const v3 = p => `vec3(${p.map(n => n.toFixed(1))})`, v2 = p => `vec2(${p.map(n => n.toFixed(1))})`, N = PADS.length;
   return flat('muscle', {}, {
     base: true, pre: `const float FAR = 1e3;
       float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
       float soft(float a, float b, float x) { return smoothstep(a, b, x); }`,
-    main: `vec3 q = vP * vec3(1., -1., 1.) / .007669322 + vec3(247.5007, 261.48485, -5.98715), c, pale = ${glsl('#ffcabd')}, ink = ${glsl('#c9605f')};
-      vec3 tone[3]; tone[0] = ${glsl('#f49a92')}; tone[1] = ${glsl('#f7aba0')}; tone[2] = ${glsl('#f28d8a')};
+    main: `vec3 q = vP * vec3(1., -1., 1.) / .007669322 + vec3(247.5007, 261.48485, -5.98715), c, pale = ${glsl('#f0948a')}, ink = ${glsl('#8e2f38')};
+      vec3 tone[3]; tone[0] = ${glsl('#d9615e')}; tone[1] = ${glsl('#e0706a')}; tone[2] = ${glsl('#d05355')};
       float s = FAR, line = 20., ridge = 0., tall = 1.;` + (stalk ? `
       float t = (q.y - 390.) / 100., cx = ((-9.26 * t - 2.69) * t + 26.61) * t + 284.01, cz = ((-11.41 * t + 9.58) * t + 6.73) * t, turn = atan(q.x - cx, q.z - cz) / 6.28318 * 11. + .5, id = floor(turn), f = fract(turn);
       float wide = length(vec2(q.x - cx, q.z - cz)) * 6.28318 / 11.;
       s = min(f, 1. - f) * wide; int k = int(mod(id + 11., 11.)); c = tone[k - 3 * (k / 3)];
       float fibre = soft(.2, .45, cos((f - .5) * 12.56637 + 3.14159)) * soft(3., 9., s) * soft(296., 318., q.y) * soft(462., 444., q.y);
       ridge = (.5 - .5 * cos((f - .5) * 12.56637)) * soft(3., 9., s); tall = soft(296., 326., q.y) * soft(470., 440., q.y);
-      c = mix(c, pale, .45 * fibre); c = mix(c, ${glsl('#d4736f')}, .85 * soft(350., 304., q.y));
+      c = mix(c, pale, .32 * fibre); c = mix(c, ${glsl('#a03b42')}, .85 * soft(350., 304., q.y));
       c = mix(c, ${glsl('#fff1e6')}, crisp(q.y - 468. - 5. * cos((f - .5) * 6.28318)));
       s = max(s, (q.y - 466.));` : `
       vec3 mid[${N}], root[${N}]; ${PADS.map(([m, r], i) => `mid[${i}] = ${v3(m)}; root[${i}] = ${v3(r)};`).join(' ')}
@@ -210,13 +210,13 @@ const muscle = stalk => {
         vec2 p = q.xy; float away = max(0., 60. - q.z) * 2., face = (length((p - vec2(268., 212.)) / vec2(142., 64.)) - 1.) * 64. + away, e1 = length(p - vec2(174., 203.)), e2 = length(p - vec2(367., 190.)), e = min(e1, e2) - 44. + away, lip = FAR;
         ${GRIN.slice(1).map((g, i) => `lip = min(lip, seg(p, ${v2(GRIN[i])}, ${v2(g)}));`).join(' ')}
         line = min(line, lip); lip += away - 27.;
-        if (lip < 0. && e > 0.) { c = ${glsl('#f59c95')}; fibre = ridge = 0.; s = min(-lip, e); }
-        else if (e < 0.) { c = ${glsl('#f7a49a')}; s = -e; float ring = min(e1, e2), in1 = soft(9., 16., ring); fibre = soft(.1, .6, cos(ring / 11.5 * 6.28318)) * in1; ridge = (.5 + .5 * cos(ring / 11.5 * 6.28318)) * in1; }
-        else if (face < 0.) { c = ${glsl('#f9b8ab')}; fibre = ridge = 0.; s = min(-face, min(e, lip)); }
+        if (lip < 0. && e > 0.) { c = ${glsl('#d45b5a')}; fibre = ridge = 0.; s = min(-lip, e); }
+        else if (e < 0.) { c = ${glsl('#dc6964')}; s = -e; float ring = min(e1, e2), in1 = soft(9., 16., ring); fibre = soft(.1, .6, cos(ring / 11.5 * 6.28318)) * in1; ridge = (.5 + .5 * cos(ring / 11.5 * 6.28318)) * in1; }
+        else if (face < 0.) { c = ${glsl('#e47d75')}; fibre = ridge = 0.; s = min(-face, min(e, lip)); }
         else s = min(s, min(face, min(e, lip)));
         ${[[160, 204, 188, 204], [353, 191, 381, 191]].map(([x, y, X]) => `for (float i = 0.; i < 6.; i++) { float u = i / 6., w = (i + 1.) / 6.; line = min(line, seg(p, vec2(mix(${x}., ${X}., u), ${y}. + 20. * u * (1. - u)), vec2(mix(${x}., ${X}., w), ${y}. + 20. * w * (1. - w)))); }`).join(' ')}
       }
-      ridge *= soft(3., 14., s); if (k == 11 || k == 12) tall = .3; c = mix(c, pale, .45 * fibre * soft(3., 14., s));`) + `
+      ridge *= soft(3., 14., s); if (k == 11 || k == 12) tall = .3; c = mix(c, pale, .32 * fibre * soft(3., 14., s));`) + `
       ${SHADE(RISE[stalk ? 'stalk' : 'head'])}
       c = mix(c, ink, crisp(3.2 - line));
       gl_FragColor = vec4(c, 1.);`,
@@ -432,7 +432,7 @@ export async function load() {
 }
 
 function muscles(body) {
-  for (const m of body) { const stalk = m.name === 'Stalk', shape = swell(m.geometry, stalk); for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#f28d8a')}, 1.);` }), -1], [muscle(stalk), 0]]) { const o = new T.Mesh(shape, mat); o.renderOrder = order; views.muscle.group.add(o); } }
+  for (const m of body) { const stalk = m.name === 'Stalk', shape = swell(m.geometry, stalk); for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#d05355')}, 1.);` }), -1], [muscle(stalk), 0]]) { const o = new T.Mesh(shape, mat); o.renderOrder = order; views.muscle.group.add(o); } }
 }
 
 // The other scans load after the broccoli is on the page, in the order of the links, two at a time.
