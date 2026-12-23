@@ -84,14 +84,16 @@ const toon = part => {
 // The ink line is the same shape again, pushed out by a fixed number of pixels and seen from behind.
 // back: how far behind its shape a line sits. Shapes that pass close to each other need 0, or a line slips behind its neighbor.
 // It shrinks with distance, because on phones the broccoli is drawn farther away and depths there are packed closer together.
-const inkLine = (color = '#0a0d08', width = 1, view, under = false, back = .0012) => {
+// ears: thicker round the ears, as in the icon. Only for a line drawn under everything else, so it shows just round the
+// silhouette and never breaks up where the head hides part of an ear.
+const inkLine = (color = '#0a0d08', width = 1, view, under = false, back = .0012, ears = under) => {
   const m = new T.MeshBasicMaterial({ color, side: T.BackSide, depthTest: !under, depthWrite: !under });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, ink, view && { uSpan: views[view].uSpan });
     if (view) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SPAN).replace('#include <color_fragment>', '#include <color_fragment>\n' + CUT);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 uPx;\n#include <common>').replace('#include <project_vertex>', `#include <project_vertex>\n vec3 vn = normalize(normalMatrix * normal); float edge = length(vn.xy); gl_Position.xy += vn.xy / max(edge, .001) * smoothstep(.35, .8, edge) * uPx * ${width.toFixed(2)} * gl_Position.w; gl_Position.z += ${back.toFixed(5)} * min(1., 64. / (gl_Position.w * gl_Position.w)) * gl_Position.w;`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 uPx;\n#include <common>').replace('#include <project_vertex>', `#include <project_vertex>\n vec3 vn = normalize(normalMatrix * normal); float edge = length(vn.xy); gl_Position.xy += vn.xy / max(edge, .001) * smoothstep(.35, .8, edge) * uPx * ${width.toFixed(2)}${ears ? ' * (1. + 1.1 * max(smoothstep(.56, .26, distance(position, vec3(-1.016, 1.468, .66))), smoothstep(.52, .24, distance(position, vec3(1.02, 1.468, .66)))))' : ''} * gl_Position.w; gl_Position.z += ${back.toFixed(5)} * min(1., 64. / (gl_Position.w * gl_Position.w)) * gl_Position.w;`);
   };
-  m.customProgramCacheKey = () => `ink${width}${view}${back}`;
+  m.customProgramCacheKey = () => `ink${width}${view}${back}${ears}`;
   return m;
 };
 // What you see inside: a back wall, bones, and a thin glassy skin in front.
@@ -357,12 +359,12 @@ export const ready = new Set(['skin']);
 
 export async function load() {
   const g = new T.Group(), meshes = await unpack(broccoliModel), eyes = [];
-  const line = inkLine('#0a0d08', 1, 'skin'), leaf = toon('Head'), lime = toon('Stalk'), black = new T.MeshBasicMaterial({ color: '#0a0d08' });
+  const line = inkLine('#0a0d08', 1, 'skin'), rim = inkLine('#0a0d08', 1, 'skin', true), leaf = toon('Head'), lime = toon('Stalk'), black = new T.MeshBasicMaterial({ color: '#0a0d08' });
   black.onBeforeCompile = sh => { sh.uniforms.uSpan = views.skin.uSpan; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SPAN).replace('#include <color_fragment>', '#include <color_fragment>\n' + CUT); };
   for (const m of meshes) {
     const face = /Eye|Mouth/.test(m.name);
     m.material = face ? black : m.name === 'Stalk' ? lime : leaf;
-    if (!face) g.add(new T.Mesh(m.geometry, line));
+    if (!face) { g.add(new T.Mesh(m.geometry, line)); const o = new T.Mesh(m.geometry, rim); o.renderOrder = -2; g.add(o); }
     if (/Eye/.test(m.name)) { // blink around the middle of the eye
       m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(V()), p = new T.Group();
       p.position.copy(c); m.position.copy(c).negate(); p.add(m); g.add(p); eyes.push(p);
