@@ -2,7 +2,7 @@
 import { intro } from './intro.js';
 
 const stage = document.getElementById('home-stage'), canvas = document.getElementById('home-broccoli'), line = document.getElementById('home-scan');
-const title = stage.querySelector('h1'), names = document.querySelector('.home-links'), links = [...document.querySelectorAll('.home-links a')], tour = [...names.querySelectorAll('a')];
+const title = stage.querySelector('h1'), names = document.querySelector('.home-links'), links = [...document.querySelectorAll('.home-links a')], tour = [...names.querySelectorAll('a')], bottom = document.querySelector('.home-links--inactive');
 const stacked = matchMedia('(max-width: 51.25rem)'), noHover = matchMedia('(hover: none)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const LINGER = 2500; // how long the broccoli stays as you left it
 const introducing = intro(document.getElementById('home-intro'), canvas, place);
@@ -36,8 +36,10 @@ for (const link of links) {
 
 function place(W, H) {
   if (!stacked.matches) {
-    const size = Math.min(H * .78, W * .43, 570), edge = title.parentElement.getBoundingClientRect().right - canvas.getBoundingClientRect().left;
-    return { x: edge - size / 2, y: title.offsetTop + title.offsetHeight * .1 + size / 2, size }; // its ears start level with the greeting
+    // From level with the greeting down to the last row of links, unless that would crowd the greeting.
+    const top = title.offsetTop + title.offsetHeight * .1, size = Math.min(bottom.offsetTop + bottom.offsetHeight * .7 - top, W * .48, 640);
+    const edge = title.parentElement.getBoundingClientRect().right - canvas.getBoundingClientRect().left;
+    return { x: edge - size / 2, y: top + size / 2, size };
   }
   const top = title.offsetTop + title.offsetHeight + 14, end = tour[0].offsetTop - 10, size = Math.max(80, Math.min(end - top, W * .86));
   return { x: W / 2, y: (top + end) / 2, size };
