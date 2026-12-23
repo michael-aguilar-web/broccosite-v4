@@ -109,13 +109,13 @@
 .wiki-tree-folder[open] .wiki-folder-icon--closed { display: none; }
 .wiki-tree-folder[open] .wiki-folder-icon--open { display: block; }
 .wiki-main { min-width: 0; }
-.wiki-document { width: min(51rem, calc(100% - 3rem)); margin: 0 auto; padding: 2rem 0 clamp(2.5rem, 5vw, 4rem); }
+.wiki-document { width: min(51rem, calc(100% - 2rem)); margin: 0 auto; padding: 2rem 0 clamp(2.5rem, 5vw, 4rem); }
 .wiki-document h1 { margin-bottom: 1.5rem; font-size: clamp(2.5rem, 6vw, 3.8rem); line-height: 1.02; }
 .wiki-document h2 { margin: 3.25rem 0 0.9rem; padding-bottom: 0.55rem; border-bottom: 1px solid var(--line); font-size: 1.8rem; }
 .wiki-document ul { padding-left: 1.25rem; }
 .wiki-document li { margin: 0.55rem 0; }
 .wiki-document li::marker { color: var(--leaf); }
-.wiki-main .content-article { width: min(51rem, calc(100% - 3rem)); margin-inline: auto; padding-top: 2rem; }
+.wiki-main .content-article.page-width { width: min(51rem, calc(100% - 2rem)); margin-inline: auto; padding-top: 2rem; }
 .wiki-main .content-header,
 .wiki-main .content-header h1 { text-align: left; }
 .wiki-main .content-header h1 { max-width: none; margin-inline: 0; }
@@ -139,7 +139,7 @@
   .wiki-navigation:not([open]) > .wiki-tree { display: none; }
   .wiki-tree { margin-top: 0.65rem; }
   .wiki-document,
-  .wiki-main .content-article { width: 100%; padding-top: 2rem; padding-inline: 0; }
+  .wiki-main .content-article.page-width { width: 100%; padding-top: 2rem; padding-inline: 0; }
   .wiki-document h1 { margin-bottom: 1rem; }
 }
 
