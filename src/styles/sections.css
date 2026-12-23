@@ -10,8 +10,9 @@
 .category-width { width: min(58rem, calc(100% - 2rem)); margin-inline: auto; }
 .timeline-section { padding-bottom: clamp(4rem, 8vw, 6.5rem); }
 .timeline { position: relative; padding-left: 2.25rem; }
-.timeline::before { position: absolute; top: 0.5rem; bottom: 0; left: 0.35rem; width: 1px; background: var(--line); content: ''; }
 .timeline-entry { position: relative; padding: 0 0 3.75rem; }
+.timeline-entry:last-child { padding-bottom: 0; }
+.timeline-entry:not(:last-child)::before { position: absolute; top: 0.5rem; bottom: -0.5rem; left: -1.9rem; width: 1px; background: var(--line); content: ''; }
 .timeline-marker { position: absolute; top: 0.45rem; left: -2.25rem; width: 0.75rem; height: 0.75rem; background: var(--paper); border: 3px solid var(--leaf); border-radius: 50%; }
 .timeline-entry time { color: var(--muted); font-size: 0.9rem; text-transform: lowercase; }
 .timeline-entry h2 { margin: 0.35rem 0 0.7rem; font-size: clamp(1.7rem, 4vw, 2.35rem); }
