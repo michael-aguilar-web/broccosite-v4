@@ -2,7 +2,8 @@
 const stage = document.getElementById('home-stage'), canvas = document.getElementById('home-broccoli'), line = document.getElementById('home-scan');
 const title = stage.querySelector('h1'), names = document.querySelector('.home-links'), links = [...document.querySelectorAll('.home-links a')], tour = [...names.querySelectorAll('a')];
 const stacked = matchMedia('(max-width: 51.25rem)'), noHover = matchMedia('(hover: none)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
-let scene = null, on = null, timer, leaving;
+const LINGER = 4000; // how long a scan stays after you leave its link
+let scene = null, on = null, timer, leaving, lingering = false;
 
 function choose(link) {
   if (link === on) return;
@@ -14,9 +15,12 @@ function choose(link) {
 }
 const stop = () => clearInterval(timer);
 
+const leave = () => { lingering = true; clearTimeout(leaving); leaving = setTimeout(choose, LINGER, null); };
+// Holding the broccoli pauses the countdown, and letting go starts it over.
+const onhands = holding => { if (lingering) holding ? clearTimeout(leaving) : leave(); };
+
 for (const link of links) {
-  const enter = () => { stop(); clearTimeout(leaving); choose(link); };
-  const leave = () => { leaving = setTimeout(choose, 140, null); };
+  const enter = () => { stop(); lingering = false; clearTimeout(leaving); choose(link); };
   link.addEventListener('pointerenter', e => e.pointerType === 'mouse' && enter());
   link.addEventListener('pointerleave', e => e.pointerType === 'mouse' && leave());
   link.addEventListener('pointerdown', enter);
@@ -38,11 +42,11 @@ function onscan(y, at) {
   line.style.width = `${at.size * 1.12}px`; line.style.transform = `translate(${at.x - at.size * .56}px, ${y}px)`;
 }
 
-const next = () => { stop(); choose(tour[tour.indexOf(on) + 1] ?? null); };
+const next = () => { stop(); choose(tour[tour.indexOf(on) + 1] ?? null); if (!noHover.matches) leave(); };
 
 // The links work before any of this arrives, so the 3D code loads on its own.
 import('./scene.js').then(async ({ broccoli }) => {
-  scene = await broccoli(canvas, { place, onscan, ontap: next });
+  scene = await broccoli(canvas, { place, onscan, onhands, ontap: next });
   if (!scene) return;
   canvas.classList.add('is-ready');
   if (on) scene.show(on.dataset.view);
