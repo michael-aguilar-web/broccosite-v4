@@ -39,10 +39,10 @@ function place(W, H) {
     // From level with the greeting down to the last row of links, unless that would crowd the greeting.
     const top = title.offsetTop + title.offsetHeight * .1, size = Math.min(bottom.offsetTop + bottom.offsetHeight * .7 - top, W * .52, 640);
     const edge = title.parentElement.getBoundingClientRect().right - canvas.getBoundingClientRect().left;
-    return { x: edge - size / 2, y: top + size / 2, size };
+    return { x: edge - size / 2, y: top + size / 2, size, lens: 2.6 }; // the drawings that show while it loads were made with these two lenses
   }
   const top = title.offsetTop + title.offsetHeight + 14, end = tour[0].offsetTop - 10, size = Math.max(80, Math.min(end - top, W * .86));
-  return { x: W / 2, y: (top + end) / 2, size };
+  return { x: W / 2, y: (top + end) / 2, size, lens: 6 };
 }
 
 function onscan(y, at, left, right) {

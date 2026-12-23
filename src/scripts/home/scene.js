@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { beat, breathe, clock, hurry, ink, load, loadScans, lookAround, ready, squish, views } from './model.js';
 
-// place() returns where the middle of the broccoli goes and how tall it is, in canvas pixels.
+// place() returns where the middle of the broccoli goes and how tall it is, in canvas pixels, and how long the lens is: longer looks flatter.
 export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let gl; try { gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch { canvas.hidden = true; return null; }
@@ -17,7 +17,8 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   const size = () => {
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W) return;
     gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.setSize(W, H, false); at = place(W, H);
-    const k = H / 2 / Math.tan(cam.fov * Math.PI / 360); fit = 9; for (let i = 0; i < 8; i++) { const o = seen(fit); fit *= (o.t - o.b) * k / at.size; }
+    // The distance goes by the broccoli's size, not the window's, so that its shape always matches the drawing shown while it loads.
+    const k = at.size * at.lens; cam.fov = Math.atan(H / 2 / k) * 360 / Math.PI; fit = 9; for (let i = 0; i < 8; i++) { const o = seen(fit); fit *= (o.t - o.b) * k / at.size; }
     const o = seen(fit); cam.aspect = W / H; cam.setViewOffset(W, H, W / 2 - at.x + (o.l + o.r) / 2 * k, H / 2 - at.y - (o.t + o.b) / 2 * k, W, H);
     // How far the body reaches to each side at each height, for the scan's line. Smoothed, so that the line's length changes gently.
     const rows = Array.from({ length: 41 }, () => [0, 0]);
