@@ -6,6 +6,7 @@ import mdx from '@astrojs/mdx';
 export default defineConfig({
   site: 'https://brocco.site',
   integrations: [mdx()],
+  prefetch: { prefetchAll: true, defaultStrategy: 'hover' }, // a page is usually there by the time you click
   vite: {
     server: {
       watch: {
