@@ -18,7 +18,7 @@ function choose(link) {
 }
 const stop = () => clearInterval(timer);
 
-// One countdown does both: the broccoli turns back to the front, and goes green again once you've left its link.
+// One countdown does it all: the broccoli turns back to the front at its normal size, and goes green again once you've left its link.
 const rest = () => { scene?.recenter(); if (lingering) choose(null); };
 const wait = () => { clearTimeout(resting); if (!held) resting = setTimeout(rest, LINGER); };
 const leave = () => { lingering = true; wait(); };

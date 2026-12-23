@@ -55,9 +55,9 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   });
   const up = e => { if (!touches.delete(e.pointerId) || !held) return; far = 0; held = touches.size > 0; if (!held) onhands(false); if (!held && moved < 5 && e.type === 'pointerup') { hop = 1; ontap(); } };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', e => { if (!near(e)) return; e.preventDefault(); zoom = Math.min(2.4, Math.max(.7, zoom * Math.exp(-e.deltaY * .0012))); onhands(false); }, { passive: false });
+  canvas.addEventListener('wheel', e => { if (!near(e)) return; e.preventDefault(); zoom = Math.min(2.4, Math.max(.7, zoom * Math.exp(-e.deltaY * .0012))); onhands(held); }, { passive: false });
   canvas.addEventListener('dblclick', () => { zoom = 1; turned = false; });
-  canvas.addEventListener('keydown', e => { const k = { ArrowLeft: -.25, ArrowRight: .25 }[e.key]; if (k) { yaw += k; turned = true; onhands(false); e.preventDefault(); } });
+  canvas.addEventListener('keydown', e => { const k = { ArrowLeft: -.25, ArrowRight: .25 }[e.key]; if (k) { yaw += k; turned = true; onhands(held); e.preventDefault(); } });
 
   const wrap = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
   // Lets the graphics card get ready without freezing the page. Its answer can take seconds while nothing else is drawing, so stop waiting after a moment and draw anyway.
@@ -71,7 +71,8 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
       if (!turned) { yaw += wrap((calm ? 0 : Math.sin(t * .55) * .2) - yaw) * ease(2.2); pitch += (.1 + (calm ? 0 : Math.sin(t * .4) * .03) - pitch) * ease(2.2); }
       else if (!calm) { yaw += vy; pitch = Math.max(-1.2, Math.min(1.35, pitch + vp)); vy *= Math.exp(-dt * 3); vp *= Math.exp(-dt * 5); }
     }
-    zz += (zoom - zz) * ease(10); rig.rotation.set(pitch, yaw, 0, 'XYZ');
+    zz += (zoom - zz) * ease(zoom === 1 ? 2.2 : 10); // back to normal as gently as it turns back
+    rig.rotation.set(pitch, yaw, 0, 'XYZ');
     hop = Math.max(0, hop - dt * 1.5); const sq = calm ? 0 : Math.sin(hop * 16) * hop * .07; rig.scale.set(1 - sq * .6, 1 + sq, 1 - sq * .6);
     blink = blink < -.16 ? 2.5 + Math.random() * 4 : blink - dt; const shut = blink < 0 && !calm ? Math.abs(blink + .08) / .08 : 1; for (const e of now.eyes) e.scale.y = .12 + .88 * Math.min(1, shut);
     if (!calm) { lookAround(dt, ease(14)); clock.value = t; beat(t); breathe(t); squish(t); }
@@ -81,5 +82,5 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   // The first picture is drawn once and then holds still, until start() lets the broccoli move.
   await new Promise(done => requestAnimationFrame(ms => { frame(ms); done(); }));
   new ResizeObserver(() => { size(); if (!running) frame(performance.now()); }).observe(canvas);
-  return { start() { running = true; requestAnimationFrame(frame); loadScans(now.body, group => prepare(group, 1500)); }, has: view => ready.has(view), show(view) { asked = view; hurry(view); }, recenter() { turned = false; vy = vp = 0; } };
+  return { start() { running = true; requestAnimationFrame(frame); loadScans(now.body, group => prepare(group, 1500)); }, has: view => ready.has(view), show(view) { asked = view; hurry(view); }, recenter() { turned = false; vy = vp = 0; zoom = 1; } };
 }
