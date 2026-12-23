@@ -117,8 +117,8 @@ const GUT = { attrs: 'attribute float _run;', code: MEAL, at: to => push(to, 2.2
 // A bright head with a fading tail behind it. The second, weaker one follows close behind the first.
 const SPARK = { attrs: 'attribute float _run;', code: `float zap(float s, float late) { float d = fract(uTime * .55 - late - s / 420.) * 420.; return exp(-d / 26.) * (.3 + .7 * smoothstep(0., 5., d)) + .3 * smoothstep(412., 420., d); }
   float spark(float s) { return min(1., 1.1 * zap(s, 0.) + .6 * zap(s, .16)); }`, at: to => push(to, 1.3, 'spark(_run * 500.)') };
-// The muscles hold still for now: the first flex was much too strong, and a calmer one is coming.
-const FLEX = { attrs: 'attribute float _groove, _flex;', code: 'float flex() { return 0.; }', at: to => push(to, 8, 'flex()') };
+// Muscles flex one after another, from the foot up to the ears. Keep it barely visible: at four times this height it looked disturbing. Nothing moves in the grooves, so neighbors never come apart.
+const FLEX = { attrs: 'attribute float _groove, _flex;', code: `float flex() { float t = fract(uTime * .15 - _flex), x = min(_groove * 100. / 38., 1.); return x * x * (3. - 2. * x) * smoothstep(0., .28, t) * smoothstep(.7, .32, t); }`, at: to => push(to, 2, 'flex()') };
 const flat = (view, opts, frag, extra = {}) => new T.ShaderMaterial({
   ...opts, uniforms: { uSpan: views[view].uSpan, ...extra },
   vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} ${frag.run ? 'uniform float uTime; attribute float _run; varying float vRun;' : ''} ${frag.muscle ? 'uniform float uTime; attribute float _groove, _tone, _fibre, _flex; varying vec3 vMuscle; varying float vFlex;' : ''} ${frag.motion?.code ?? ''} ${frag.cut ? 'attribute vec2 _cut; varying vec2 vCut;' : ''} ${frag.join ? 'attribute float _join; varying float vJoin;' : ''} ${frag.film ? 'uniform float uTime; attribute vec2 _film; varying vec2 vFilm;' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; ${frag.muscle ? 'vMuscle = vec3(_groove, _tone, _fibre); vFlex = flex();' : ''} ${frag.run ? 'vRun = _run * 2000.;' : ''} ${frag.cut ? 'vCut = _cut * 100.;' : ''} ${frag.join ? 'vJoin = _join * 100.;' : ''} ${frag.film ? 'vFilm = _film * vec2(2000., 1.);' : ''} vec3 at = position; ${frag.motion?.at('at') ?? ''} ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
@@ -251,7 +251,7 @@ async function muscles() {
       c *= mix(vec3(.90, .77, .77), vec3(1.), soft(-.02, .34, sun));
       c = mix(c, ${glsl('#f7a89c')}, .5 * soft(.68, 1., sun));
       c = mix(c, ${glsl('#b5464a')}, .6 * soft(15., 1., s));
-      c = mix(${glsl('#a03b42')}, c, soft(.7, 2.2, s)); c = mix(c, ${glsl('#f39a8c')}, .3 * clamp(vFlex, 0., 1.)); ${extra}
+      c = mix(${glsl('#a03b42')}, c, soft(.7, 2.2, s)); c = mix(c, ${glsl('#f39a8c')}, .12 * clamp(vFlex, 0., 1.)); ${extra}
       gl_FragColor = vec4(c, 1.);` }, { uTime: clock });
   const ink = `${UNITS} if (q.z > 30.) { float line = 9.; ${lines([GRIN, lid(160, 204), lid(353, 191)])} c = mix(c, ${glsl('#8e2f38')}, crisp(3.2 - line)); }`;
   const reds = paint(['#d9615e', '#e0706a', '#d05355'], .3), face = paint(['#dc6964', '#e47d75', '#d45b5a'], .1, ink), foot = flat(v, {}, { main: `vec3 c = ${glsl('#fff1e6')} * mix(vec3(.93, .86, .84), vec3(1.), crisp(sun + .02)); gl_FragColor = vec4(c, 1.);` });
