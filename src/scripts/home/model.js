@@ -7,12 +7,13 @@ import skeletonModel from '../../assets/home/skeleton.glb?url';
 import nervesModel from '../../assets/home/nerves.glb?url';
 import heartModel from '../../assets/home/heart.glb?url';
 import lungsModel from '../../assets/home/lungs.glb?url';
+import filmModel from '../../assets/home/film.glb?url';
+import filmFrame from '../../assets/home/film-frame.webp?url';
 import circuitModel from '../../assets/home/circuit.glb?url';
 import heat from '../../assets/home/scan-heat.webp?url';
-import film from '../../assets/home/scan-film.webp?url';
 
 // Scans that aren't modelled yet: a flat drawing, projected onto the front of the model.
-const SKETCH = { heat, film };
+const SKETCH = { heat };
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const floorShadow = (y, w) => {
@@ -25,7 +26,7 @@ const floorShadow = (y, w) => {
 };
 
 // Each view is drawn only between two heights on the screen, so one can sweep in over another.
-export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'lungs', 'muscle', 'circuit', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
+export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'lungs', 'muscle', 'circuit', 'film', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
 const SPAN = 'uniform vec2 uSpan;', CUT = 'if (gl_FragCoord.y < uSpan.x || gl_FragCoord.y >= uSpan.y) discard;';
 // How wide the ink line is, as a share of the canvas.
 export const ink = { uPx: { value: new T.Vector2(1, 1) } };
@@ -99,13 +100,14 @@ const LOOK = {
   nerves: { wall: ['#3f4499', '#5157b3'], glass: '#a9b2f5', line: '#3a3f92' },
   heart: { wall: ['#ffd3cd', '#ffe8e2'], glass: '#fffaf6', line: '#e0696d' },
   lungs: { wall: ['#bfe6d4', '#dff5ea'], glass: '#ffffff', line: '#cf6f85' },
+  film: { wall: ['#b4d8e8', '#def0f7'], glass: '#f4fcff', line: '#2b303b' },
   fossil: { wall: ['#c4aa7c', '#dcc79f'], glass: '#fff3d6', bone: ['#e2cfa6', '#fdf6e4'], line: '#a98f61', hole: '#866c43' },
 };
 export const clock = { value: 0 }; // seconds, for the scans that move
 const flat = (view, opts, frag, extra = {}) => new T.ShaderMaterial({
   ...opts, uniforms: { uSpan: views[view].uSpan, ...extra },
-  vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} ${frag.run ? 'attribute float _run; varying float vRun;' : ''} ${frag.cut ? 'attribute vec2 _cut; varying vec2 vCut;' : ''} ${frag.join ? 'attribute float _join; varying float vJoin;' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; ${frag.run ? 'vRun = _run * 2000.;' : ''} ${frag.cut ? 'vCut = _cut * 100.;' : ''} ${frag.join ? 'vJoin = _join * 100.;' : ''} vec3 at = position; ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
-  fragmentShader: `${frag.run ? 'uniform float uTime; varying float vRun;' : ''} ${frag.cut ? 'varying vec2 vCut;' : ''} ${frag.join ? 'varying float vJoin;' : ''} varying vec3 vN, vP, vE; varying float vNear; ${SPAN}\n float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }\n ${frag.pre ?? ''}\n void main() { ${CUT} vec3 n = normalize(vN), e = normalize(vE); float sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4))); ${frag.main}\n #include <colorspace_fragment>\n }`,
+  vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} ${frag.run ? 'attribute float _run; varying float vRun;' : ''} ${frag.cut ? 'attribute vec2 _cut; varying vec2 vCut;' : ''} ${frag.join ? 'attribute float _join; varying float vJoin;' : ''} ${frag.film ? 'uniform float uTime; attribute vec2 _film; varying vec2 vFilm;' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; ${frag.run ? 'vRun = _run * 2000.;' : ''} ${frag.cut ? 'vCut = _cut * 100.;' : ''} ${frag.join ? 'vJoin = _join * 100.;' : ''} ${frag.film ? 'vFilm = _film * vec2(2000., 1.);' : ''} vec3 at = position; ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
+  fragmentShader: `${frag.run ? 'uniform float uTime; varying float vRun;' : ''} ${frag.cut ? 'varying vec2 vCut;' : ''} ${frag.join ? 'varying float vJoin;' : ''} ${frag.film ? 'varying vec2 vFilm;' : ''} varying vec3 vN, vP, vE; varying float vNear; ${SPAN}\n float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }\n ${frag.pre ?? ''}\n void main() { ${CUT} vec3 n = normalize(vN), e = normalize(vE); float sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4))); ${frag.main}\n #include <colorspace_fragment>\n }`,
 });
 const SMILE = [[228.0,240.0],[228.2,245.5],[229.7,250.3],[232.3,254.4],[235.9,257.6],[240.0,260.0],[244.5,261.4],[249.3,261.8],[253.9,261.0],[258.2,259.1],[262.0,256.0],[265.1,251.7],[267.6,247.0],[269.8,242.5],[271.8,239.3],[274.0,238.0],[276.5,239.2],[279.3,242.4],[282.5,246.5],[286.1,250.6],[290.0,254.0],[294.3,255.8],[298.8,256.1],[303.4,255.1],[307.9,253.0],[312.0,250.0],[315.7,246.4],[318.7,242.4],[320.8,238.2],[322.0,234.0],[322.0,230.0]];
 const DRAW = ([x, y]) => `vec2(${((x - 247.50070674) * .0076693222).toFixed(4)}, ${((261.48485377 - y) * .0076693222).toFixed(4)})`;
@@ -190,11 +192,12 @@ const unpack = async file => {
 };
 
 // The see-through body that every inside view shares: outline, back wall, and a glassy skin in front.
-const shell = (body, view, rim = [.05, .72]) => {
+// wash: shader code that can change `a`, how much the glass covers.
+const shell = (body, view, rim = [.05, .72], wash = '') => {
   const { wall: [dim, lit], glass } = LOOK[view], g = views[view].group;
   const edge = inkLine('#0a0d08', 1, view, true), wall = flat(view, { side: 2, depthWrite: false }, { main: `gl_FragColor = vec4(mix(${glsl(dim)}, ${glsl(lit)}, smoothstep(-1.8, 1.4, vP.y)), 1.);` });
   const front = flat(view, { transparent: true, colorWrite: false }, { main: 'gl_FragColor = vec4(1.);' }); // depth only, so just the nearest skin gets the glass
-  const pane = stalk => flat(view, { transparent: true, depthWrite: false }, { main: `float rim = pow(1. - abs(dot(n, e)), 1.7)${stalk ? ' * smoothstep(-.18, -.36, vP.y)' : ''}; gl_FragColor = vec4(${glsl(glass)}, ${rim[0]} + ${rim[1]} * rim);` });
+  const pane = stalk => flat(view, { transparent: true, depthWrite: false }, { pre: 'uniform float uTime;', main: `float rim = pow(1. - abs(dot(n, e)), 1.7)${stalk ? ' * smoothstep(-.18, -.36, vP.y)' : ''}; float a = ${rim[0]} + ${rim[1]} * rim; ${wash} gl_FragColor = vec4(${glsl(glass)}, a);` }, { uTime: clock });
   for (const m of body) for (const [mat, order] of [[edge, -2], [wall, -1], [front, 1], [pane(m.name === 'Stalk'), 2]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; g.add(o); }
   return (geo, solid, ink) => [solid, ink].filter(Boolean).map(mat => { const o = new T.Mesh(geo, mat); g.add(o); return o; });
 };
@@ -295,6 +298,59 @@ async function circuit(body) {
   ready.add(v);
 }
 
+// Film: one long strip floating in a pale blue fluid. The broccoli blinks from frame to frame, like real film.
+// Bubbles: x, z, size, then where they fade out and where they start, in the drawing's units. All stay clear of the strip and the skin.
+const BUBBLES = [[239,3,6.5,62,284], [219,33,4,50,278], [318,17,3,44,278], [199,2,5,56,278], [280,3,8,56,284], [111,78,5,56,284], [391,77,4,62,248], [141,-109,4,92,278], [92,-44,3,146,302], [324,-125,5,92,242], [270,-39,4,68,290], [360,-105,4,98,236], [413,-68,3,122,266], [369,104,5,104,242], [283,44,5,344,470], [180,-127,5,98,236], [185,124,4,122,242], [314,-56,7,188,290]];
+const frames = pic => {
+  // 0 is wide open and 1 is shut. The body squashes a little with each blink, then stretches back.
+  const SHUT = [0, 0, .5, 1, 1, .5, 0, 0], S = 256, pad = document.createElement('canvas'), x = pad.getContext('2d'); pad.width = S * SHUT.length; pad.height = S;
+  SHUT.forEach((shut, i) => {
+    const k = S * 1.16 / 1000, squash = .07 * shut - (i === 6 ? .035 : 0);
+    x.save(); x.beginPath(); x.rect(S * i, 0, S, S); x.clip(); x.translate(S * (i + .5), S * .05 + 855 * k); x.scale(k * (1 + squash * .6), k * (1 - squash)); x.translate(-487, -905);
+    x.drawImage(pic, 0, 0, 1000, 1000);
+    for (const [u, w] of [[340, 395], [717, 371]]) {
+      x.fillStyle = '#267a00'; x.beginPath(); x.arc(u, w, 50, 0, 7); x.fill();
+      x.fillStyle = x.strokeStyle = '#0a0d08'; x.lineWidth = 32; x.lineCap = 'round'; x.beginPath();
+      if (shut === 1) { x.arc(u, w - 34, 66, .16 * Math.PI, .84 * Math.PI); x.stroke(); } else { x.ellipse(u, w + 24 * shut, 70, 70 * (1 - .62 * shut), 0, 0, 7); x.fill(); }
+    }
+    x.restore();
+  });
+  const art = new T.CanvasTexture(pad); art.colorSpace = 'srgb'; art.anisotropy = 4; art.generateMipmaps = true; return [art, SHUT.length];
+};
+// Light through water: thin, slow, wandering lines on the glass, strongest near the top.
+const RIPPLE = `vec2 w = vP.xy * 2.1 + vec2(vP.z * 1.1, vP.z * .5); w += .55 * vec2(sin(w.y * 1.3 + uTime * .35), cos(w.x * 1.2 - uTime * .28));
+  float net = abs(sin(w.x * 1.5 + sin(w.y * 1.1 + uTime * .2)) + cos(w.y * 1.7 - uTime * .16)); a += .22 * smoothstep(.2, .1, net) * smoothstep(-1.6, 1.1, vP.y) * (1. - a);`;
+async function film(body) {
+  const v = 'film', add = shell(body, v, ['.02', '.7'], RIPPLE), pic = new Image(); pic.src = filmFrame; await pic.decode();
+  const [art, N] = frames(pic), px = 1 / 31;
+  const strip = flat(v, { side: 2 }, { film: true, pre: 'uniform sampler2D uArt; uniform float uTime;',
+    // The strip drifts by up to .05 of the 9 units (.07) it has to spare.
+    pose: 'at += vec3(sin(at.y * 1.7 + uTime * .55) * .022, sin(at.x * 1.4 + at.z + uTime * .7) * .036, cos(at.y * 1.9 + uTime * .45) * .022);',
+    main: `float u = vFilm.x * .8889 + uTime * 7., s = vFilm.y * 24.;
+    vec2 h = abs(vec2((fract(u / 9.) - .5) * 9., abs(s) - 19.6)) - vec2(1.6, 1.3); if (length(max(h, 0.)) < .9) discard;
+    float cell = floor(u / 36.); vec2 f = vec2(fract(u / 36.) * 36. - 18., s), b = abs(f) - vec2(13.6, 13.1); float frame = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - 2.;
+    float lit = crisp(abs(sun) - .25), tint = mod(cell, 3.); vec3 back = tint < .5 ? ${glsl('#ff9d52')} : tint < 1.5 ? ${glsl('#7fdca0')} : ${glsl('#5fb4f2')};
+    f = clamp(f / 31. + .5, 0., 1.); vec2 at = 1. - f, one = vec2(1. / ${N}., 1.), dx = dFdx(vFilm * vec2(${(px * .8889).toFixed(5)}, ${(24 * px).toFixed(5)})), dy = dFdy(vFilm * vec2(${(px * .8889).toFixed(5)}, ${(24 * px).toFixed(5)}));
+    vec4 art = textureGrad(uArt, vec2((mod(cell, ${N}.) + at.x) / ${N}., at.y), dx * one, dy * one);
+    vec3 c = mix(back, pow(art.rgb, vec3(.58)), crisp(art.a - .5)); /* brighter green, so the eyes show at this size */ c = mix(${glsl('#1f232c')}, c, crisp(-frame)); c *= mix(.86, 1., lit);
+    c = mix(c, ${glsl(LOOK.film.wall[1])}, .56 * smoothstep(.2, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, { uArt: { value: art }, uTime: clock });
+  for (const m of await unpack(filmModel)) add(m.geometry, strip);
+  views[v].group.add(bubbles(v));
+  ready.add(v);
+}
+// All the bubbles are one shape: a square per bubble that always faces you, moved and faded by the graphics card.
+const bubbles = v => {
+  const g = new T.PlaneGeometry(1, 1, BUBBLES.length * 2 - 1, 1), n = BUBBLES.length, at = new Float32Array(n * 12), more = new Float32Array(n * 16), index = [];
+  BUBBLES.forEach(([x, z, r, top, low], i) => { for (let k = 0; k < 4; k++) { at.set([(x - 247.5007) * .007669322, (261.48485 - low) * .007669322, (z + 5.98715) * .007669322], (i * 4 + k) * 3); more.set([k % 2 * 2 - 1, (k >> 1) * 2 - 1, r * .007669322, (low - top) * .007669322], (i * 4 + k) * 4); } index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); });
+  g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('aMore', new T.BufferAttribute(more, 4)); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g.setIndex(index); g.computeBoundingSphere();
+  const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uSpan: views[v].uSpan, uTime: clock },
+    vertexShader: `uniform float uTime; attribute vec4 aMore; varying vec2 vC; varying float vShow; void main() { vC = aMore.xy; float own = fract(position.x * 7.31 + position.z * 3.77), t = fract(own + uTime * (.05 + aMore.z * .9) / aMore.w);
+      vShow = smoothstep(0., .12, t) * smoothstep(1., .9, t); vec3 p = position + vec3(sin(uTime * 1.3 + own * 40.) * .02, t * aMore.w, 0.); vec4 e = modelViewMatrix * vec4(p, 1.); e.xy += aMore.xy * aMore.z * (.55 + .45 * t) * vShow; gl_Position = projectionMatrix * e; }`,
+    fragmentShader: `varying vec2 vC; varying float vShow; ${SPAN}\n float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }\n void main() { ${CUT} float r = length(vC), ring = crisp(r - .74), dot = crisp(.2 - length(vC - vec2(-.3, .32)));
+      gl_FragColor = vec4(mix(vec3(1.), ${glsl('#6fb3d4')}, ring * (1. - dot)), crisp(.97 - r) * vShow * max(max(ring * .85, dot), .32));\n #include <colorspace_fragment>\n }` }));
+  m.frustumCulled = false; return m;
+};
+
 // Which scans have loaded. The rest leave the broccoli green until they arrive.
 export const ready = new Set(['skin']);
 
@@ -316,7 +372,7 @@ export async function load() {
   for (const v in views) if (v !== 'skin') { views[v].group.visible = false; g.add(views[v].group); }
   for (const m of body) for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#f28d8a')}, 1.);` }), -1], [muscle(m.name === 'Stalk'), 0]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; views.muscle.group.add(o); }
   ready.add('muscle'); sketches(body);
-  for (const scan of [bones, nerves, heart, lungs, circuit]) scan(body).catch(() => {}); // a scan that fails to load just stays off
+  for (const scan of [bones, nerves, heart, lungs, circuit, film]) scan(body).catch(() => {}); // a scan that fails to load just stays off
   return { g, eyes, body };
 }
 
