@@ -37,7 +37,7 @@ for (const link of links) {
 function place(W, H) {
   if (!stacked.matches) {
     const size = Math.min(H * .78, W * .43, 570), edge = title.parentElement.getBoundingClientRect().right - canvas.getBoundingClientRect().left;
-    return { x: edge - size / 2, y: H * .49, size };
+    return { x: edge - size / 2, y: title.offsetTop + title.offsetHeight * .1 + size / 2, size }; // its ears start level with the greeting
   }
   const top = title.offsetTop + title.offsetHeight + 14, end = tour[0].offsetTop - 10, size = Math.max(80, Math.min(end - top, W * .86));
   return { x: W / 2, y: (top + end) / 2, size };
