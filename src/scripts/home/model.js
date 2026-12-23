@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import broccoliModel from '../../assets/home/broccoli.glb?url';
 import skeletonModel from '../../assets/home/skeleton.glb?url';
-import nerve from '../../assets/home/scan-nerve.webp?url';
+import nervesModel from '../../assets/home/nerves.glb?url';
 import heart from '../../assets/home/scan-heart.webp?url';
 import lungs from '../../assets/home/scan-lungs.webp?url';
 import mesh from '../../assets/home/scan-mesh.webp?url';
@@ -12,7 +12,7 @@ import heat from '../../assets/home/scan-heat.webp?url';
 import film from '../../assets/home/scan-film.webp?url';
 
 // Scans that aren't modelled yet: a flat drawing, projected onto the front of the model.
-const SKETCH = { nerve, heart, lungs, mesh, heat, film };
+const SKETCH = { heart, lungs, mesh, heat, film };
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const floorShadow = (y, w) => {
@@ -25,7 +25,7 @@ const floorShadow = (y, w) => {
 };
 
 // Each view is drawn only between two heights on the screen, so one can sweep in over another.
-export const views = Object.fromEntries(['skin', 'xray', 'muscle', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
+export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'muscle', 'fossil', ...Object.keys(SKETCH)].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
 const SPAN = 'uniform vec2 uSpan;', CUT = 'if (gl_FragCoord.y < uSpan.x || gl_FragCoord.y >= uSpan.y) discard;';
 // How wide the ink line is, as a share of the canvas.
 export const ink = { uPx: { value: new T.Vector2(1, 1) } };
@@ -77,12 +77,13 @@ const inkLine = (color = '#0a0d08', width = 1, view, under = false) => {
 // What you see inside: a back wall, bones, and a thin glassy skin in front.
 const LOOK = {
   xray: { wall: ['#1d4d78', '#2c6494'], glass: '#a9def7', bone: ['#c3deef', '#f7fcff'], line: '#5fa3cf', hole: '#234d78' },
+  nerves: { wall: ['#3f4499', '#5157b3'], glass: '#a9b2f5', line: '#3a3f92' },
   fossil: { wall: ['#c4aa7c', '#dcc79f'], glass: '#fff3d6', bone: ['#e2cfa6', '#fdf6e4'], line: '#a98f61', hole: '#866c43' },
 };
 const flat = (view, opts, frag, extra = {}) => new T.ShaderMaterial({
   ...opts, uniforms: { uSpan: views[view].uSpan, ...extra },
-  vertexShader: 'varying vec3 vN, vP; varying vec3 vE; void main() { vN = normalMatrix * normal; vP = position; vec4 e = modelViewMatrix * vec4(position, 1.); vE = -e.xyz; gl_Position = projectionMatrix * e; }',
-  fragmentShader: `varying vec3 vN, vP, vE; ${SPAN}\n float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }\n ${frag.pre ?? ''}\n void main() { ${CUT} vec3 n = normalize(vN), e = normalize(vE); float sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4))); ${frag.main}\n #include <colorspace_fragment>\n }`,
+  vertexShader: 'varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; vec4 e = modelViewMatrix * vec4(position, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }',
+  fragmentShader: `varying vec3 vN, vP, vE; varying float vNear; ${SPAN}\n float crisp(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }\n ${frag.pre ?? ''}\n void main() { ${CUT} vec3 n = normalize(vN), e = normalize(vE); float sun = dot(n, normalize(vec3(-3.2, 4.7, 4.4))); ${frag.main}\n #include <colorspace_fragment>\n }`,
 });
 const SMILE = [[228.0,240.0],[228.2,245.5],[229.7,250.3],[232.3,254.4],[235.9,257.6],[240.0,260.0],[244.5,261.4],[249.3,261.8],[253.9,261.0],[258.2,259.1],[262.0,256.0],[265.1,251.7],[267.6,247.0],[269.8,242.5],[271.8,239.3],[274.0,238.0],[276.5,239.2],[279.3,242.4],[282.5,246.5],[286.1,250.6],[290.0,254.0],[294.3,255.8],[298.8,256.1],[303.4,255.1],[307.9,253.0],[312.0,250.0],[315.7,246.4],[318.7,242.4],[320.8,238.2],[322.0,234.0],[322.0,230.0]];
 const DRAW = ([x, y]) => `vec2(${((x - 247.50070674) * .0076693222).toFixed(4)}, ${((261.48485377 - y) * .0076693222).toFixed(4)})`;
@@ -166,20 +167,44 @@ const unpack = async file => {
   return meshes;
 };
 
-// The bones, behind a thin glassy skin.
-async function inside(body) {
+// The see-through body that every inside view shares: outline, back wall, and a glassy skin in front.
+const shell = (body, view, rim = [.05, .72]) => {
+  const { wall: [dim, lit], glass } = LOOK[view], g = views[view].group;
+  const edge = inkLine('#0a0d08', 1, view, true), wall = flat(view, { side: T.BackSide, depthWrite: false }, { main: `gl_FragColor = vec4(mix(${glsl(dim)}, ${glsl(lit)}, smoothstep(-1.8, 1.4, vP.y)), 1.);` });
+  const front = flat(view, { transparent: true, colorWrite: false }, { main: 'gl_FragColor = vec4(1.);' }); // depth only, so just the nearest skin gets the glass
+  const pane = stalk => flat(view, { transparent: true, depthWrite: false }, { main: `float rim = pow(1. - abs(dot(n, e)), 1.7)${stalk ? ' * smoothstep(-.18, -.36, vP.y)' : ''}; gl_FragColor = vec4(${glsl(glass)}, ${rim[0]} + ${rim[1]} * rim);` });
+  for (const m of body) for (const [mat, order] of [[edge, -2], [wall, -1], [front, 1], [pane(m.name === 'Stalk'), 2]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; g.add(o); }
+  return (geo, solid, ink) => [solid, ink].filter(Boolean).map(mat => { const o = new T.Mesh(geo, mat); g.add(o); return o; });
+};
+
+async function bones(body) {
   const meshes = await unpack(skeletonModel), SPINE = [[265.0, 295.0, -28.0], [267.0, 317.0, -41.0], [271.0, 339.0, -43.0], [276.0, 361.0, -40.0], [282.0, 383.0, -35.0], [288.0, 405.0, -28.0], [293.0, 428.0, -16.0]];
   const disc = new T.CapsuleGeometry(.074, .12, 8, 20); disc.rotateZ(Math.PI / 2);
   for (const view of ['xray', 'fossil']) {
-    const { wall: [dim, lit], glass, line } = LOOK[view], g = views[view].group, solid = bone(view), ink = inkLine(line, .55, view);
-    const edge = inkLine('#0a0d08', 1, view, true), wall = flat(view, { side: T.BackSide }, { main: `gl_FragColor = vec4(mix(${glsl(dim)}, ${glsl(lit)}, smoothstep(-1.8, 1.4, vP.y)), 1.);` });
-    const pane = stalk => flat(view, { transparent: true, depthWrite: false }, { main: `float rim = pow(1. - abs(dot(n, e)), 1.7)${stalk ? ' * smoothstep(-.18, -.36, vP.y)' : ''}; gl_FragColor = vec4(${glsl(glass)}, ${view === 'xray' ? '.05 + .72' : '.04 + .5'} * rim);` });
-    for (const m of body) for (const [mat, order] of [[edge, -2], [wall, -1], [pane(m.name === 'Stalk'), 2]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; g.add(o); }
-    const add = geo => { const a = new T.Mesh(geo, solid), b = new T.Mesh(geo, ink); g.add(a, b); return [a, b]; };
-    for (const m of meshes) add(m.geometry);
-    for (const [x, y, z] of SPINE) for (const o of add(disc)) o.position.set((x - 247.5) * .0076693, (261.485 - y) * .0076693, (z + 14) * .0076693);
+    const add = shell(body, view, view === 'xray' ? ['.05', '.72'] : ['.04', '.5']), solid = bone(view), ink = inkLine(LOOK[view].line, .55, view);
+    for (const m of meshes) add(m.geometry, solid, ink);
+    for (const [x, y, z] of SPINE) for (const o of add(disc, solid, ink)) o.position.set((x - 247.5) * .0076693, (261.485 - y) * .0076693, (z + 14) * .0076693);
+    ready.add(view);
   }
 }
+
+// Two flat tones, and parts on the far side sink back into the body's color.
+const SEG = 'float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }';
+const part = (view, dim, lit, sink = 0, extra = '') => flat(view, {}, { pre: SEG, main: `vec3 c = mix(${glsl(dim)}, ${glsl(lit)}, crisp(sun + .05)); ${extra} c = mix(c, ${glsl(LOOK[view].wall[1])}, ${sink.toFixed(2)} * smoothstep(.15, -.75, vNear)); gl_FragColor = vec4(c, 1.);` });
+
+// The folds of the brain, from the sketch.
+const FOLDS = [[[262.0,63.1],[262.0,155.3]],[[208.2,75.9],[214.6,76.7],[219.8,78.7],[223.3,82.3],[225.4,87.4],[226.2,93.8]],[[187.8,116.9],[194.7,119.1],[200.8,119.3],[206.4,117.8],[211.6,114.4],[215.9,109.2]],[[223.6,150.2],[224.2,144.5],[226.0,139.9],[229.1,136.3],[233.5,133.8],[239.0,132.2]],[[241.5,86.2],[240.2,92.8],[240.8,98.4],[242.8,103.1],[246.4,106.6],[251.8,109.2]],[[198.0,132.2],[205.7,134.5],[211.7,137.9],[215.9,142.5]],[[315.8,75.9],[309.4,76.7],[304.2,78.7],[300.7,82.3],[298.6,87.4],[297.8,93.8]],[[336.2,116.9],[329.3,119.1],[323.2,119.3],[317.6,117.8],[312.4,114.4],[308.1,109.2]],[[300.4,150.2],[299.8,144.5],[298.0,139.9],[294.9,136.3],[290.5,133.8],[285.0,132.2]],[[282.5,86.2],[283.8,92.8],[283.2,98.4],[281.2,103.1],[277.6,106.6],[272.2,109.2]],[[326.0,132.2],[318.3,134.5],[312.3,137.9],[308.1,142.5]]];
+async function nerves(body) {
+  const add = shell(body, 'nerves', ['.05', '.6']), v = 'nerves', shine = [[174, 203], [367, 190]].map(([x, y]) => `c = mix(c, vec3(1.), max(crisp(.042 - length(vP.xy - ${DRAW([x - 6, y - 7])})), crisp(.02 - length(vP.xy - ${DRAW([x + 6, y + 7])}))));`).join(' ');
+  const look = {
+    Brain: [part(v, '#f7b0d0', '#ffc3dd', .3, `float fold = 9.; ${FOLDS.flatMap(l => l.slice(1).map((q, i) => `fold = min(fold, seg(vP.xy, ${DRAW(l[i])}, ${DRAW(q)}));`)).join(' ')} c = mix(c, ${glsl('#d97fae')}, crisp(.016 - fold));`), inkLine('#d06fa2', .5, v)], Nerves: [part(v, '#9fdcf0', '#c8f4ff', .85)], Tips: [part(v, '#f2c662', '#ffe28a', .8)],
+    EyeWhites: [part(v, '#d3e6fa', '#ffffff'), inkLine('#c8f4ff', .5, v)], Pupils: [part(v, '#23265c', '#23265c', 0, shine)],
+  };
+  for (const m of await unpack(nervesModel)) add(m.geometry, ...look[m.name]);
+  ready.add(v);
+}
+// Which scans have loaded. The rest leave the broccoli green until they arrive.
+export const ready = new Set(['skin']);
 
 export async function load() {
   const g = new T.Group(), meshes = await unpack(broccoliModel), eyes = [];
@@ -198,8 +223,9 @@ export async function load() {
   const body = meshes.filter(m => !/Eye|Mouth/.test(m.name));
   for (const v in views) if (v !== 'skin') { views[v].group.visible = false; g.add(views[v].group); }
   for (const m of body) for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#f28d8a')}, 1.);` }), -1], [muscle(m.name === 'Stalk'), 0]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; views.muscle.group.add(o); }
-  sketches(body); const bones = inside(body);
-  await bones; return { g, eyes, body };
+  ready.add('muscle'); sketches(body);
+  for (const scan of [bones, nerves]) scan(body).catch(() => {}); // a scan that fails to load just stays off
+  return { g, eyes, body };
 }
 
 // The flat drawings: each covers the body from edge to edge, seen from the front.
@@ -208,7 +234,7 @@ function sketches(body) {
   for (const m of body) { const p = m.geometry.attributes.position; for (let k = 0; k < p.count; k++) { box.x = Math.min(box.x, p.getX(k)); box.y = Math.max(box.y, p.getX(k)); boy.x = Math.min(boy.x, p.getY(k)); boy.y = Math.max(boy.y, p.getY(k)); } }
   for (const [v, file] of Object.entries(SKETCH)) {
     const uTex = { value: null }, img = new Image();
-    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 1000; c.getContext('2d').drawImage(img, 0, 0); const t = new T.CanvasTexture(c); t.anisotropy = 4; uTex.value = t; }; img.src = file;
+    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 1000; c.getContext('2d').drawImage(img, 0, 0); const t = new T.CanvasTexture(c); t.anisotropy = 4; uTex.value = t; ready.add(v); }; img.src = file;
     const mat = flat(v, {}, { pre: 'uniform sampler2D uTex;', main: `
       vec2 at = vec2(mix(65., 890., (vP.x - ${box.x.toFixed(4)}) / ${(box.y - box.x).toFixed(4)}), mix(920., 84., (vP.y - ${boy.x.toFixed(4)}) / ${(boy.y - boy.x).toFixed(4)})) / 1000.;
       vec3 c = texture2D(uTex, vec2(at.x, 1. - at.y)).rgb; c = pow(c, vec3(2.2)) * mix(.9, 1., crisp(sun + .15)); gl_FragColor = vec4(c, 1.);` }, { uTex });

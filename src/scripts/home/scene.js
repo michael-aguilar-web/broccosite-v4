@@ -1,6 +1,6 @@
 // Puts the broccoli on the page: size and place, spinning, zooming and the scan sweep.
 import * as T from 'three';
-import { ink, load, views } from './model.js';
+import { ink, load, ready, views } from './model.js';
 
 // place() returns where the middle of the broccoli goes and how tall it is, in canvas pixels.
 export async function broccoli(canvas, { place, onscan, ontap }) {
@@ -26,7 +26,7 @@ export async function broccoli(canvas, { place, onscan, ontap }) {
   function scan(dt) {
     for (const view in views) span(view, 0, 0);
     if (next) { sweep += dt / (calm ? .001 : .5); if (sweep >= 1) { shown = next; next = null; } }
-    if (!next && asked !== shown) { next = asked; sweep = 0; }
+    const want = ready.has(asked) ? asked : 'skin'; if (!next && want !== shown) { next = want; sweep = 0; }
     if (!next) { span(shown, -1e3, 1e4); onscan(null, at); return; }
     const k = Math.min(1, sweep), y = at.y + at.size * (1.08 * k * k * (3 - 2 * k) - .54);
     span(next, -1e3, y); span(shown, y, 1e4); onscan(y, at);
