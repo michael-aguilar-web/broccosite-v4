@@ -7,6 +7,7 @@ import skeletonModel from '../../assets/home/skeleton.glb?url';
 import nervesModel from '../../assets/home/nerves.glb?url';
 import musclesModel from '../../assets/home/muscles.glb?url';
 import heartModel from '../../assets/home/heart.glb?url';
+import earModel from '../../assets/home/ear.glb?url';
 import lungsModel from '../../assets/home/lungs.glb?url';
 import filmModel from '../../assets/home/film.glb?url';
 import filmFrame from '../../assets/home/film-frame.webp?url';
@@ -24,7 +25,7 @@ const floorShadow = (y, w) => {
 };
 
 // Each view is drawn only between two heights on the screen, so one can sweep in over another.
-export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'lungs', 'digestion', 'muscle', 'circuit', 'film', 'fossil'].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
+export const views = Object.fromEntries(['skin', 'xray', 'nerves', 'heart', 'lungs', 'digestion', 'muscle', 'circuit', 'film', 'ear', 'fossil'].map(v => [v, { uSpan: { value: new T.Vector2(0, v === 'skin' ? 1e6 : 0) }, group: new T.Group() }]));
 const SPAN = 'uniform vec2 uSpan;', CUT = 'if (gl_FragCoord.y < uSpan.x || gl_FragCoord.y >= uSpan.y) discard;';
 // How wide the ink line is, as a share of the canvas.
 export const ink = { uPx: { value: new T.Vector2(1, 1) } };
@@ -84,7 +85,7 @@ const toon = part => {
 // It shrinks with distance, because on phones the broccoli is drawn farther away and depths there are packed closer together.
 // ears: thicker round the ears, as in the icon. Only for a line drawn under everything else, so it shows just round the
 // silhouette and never breaks up where the head hides part of an ear.
-// motion: the line moves along with its shape (GUT, SPARK or FLEX below).
+// motion: the line moves along with its shape (GUT, SPARK, FLEX or HUM below).
 const inkLine = (color = '#0a0d08', width = 1, view, under = false, back = .0012, ears = under, motion) => {
   const m = new T.MeshBasicMaterial({ color, side: T.BackSide, depthTest: !under, depthWrite: !under });
   m.onBeforeCompile = sh => {
@@ -105,6 +106,7 @@ const LOOK = {
   lungs: { wall: ['#bfe6d4', '#dff5ea'], glass: '#ffffff', line: '#cf6f85' },
   digestion: { wall: ['#fbe3bd', '#fff3de'], glass: '#ffffff', line: '#cd6876' },
   film: { wall: ['#b4d8e8', '#def0f7'], glass: '#f4fcff', line: '#2b303b' },
+  ear: { wall: ['#cfcaf0', '#ebe8fb'], glass: '#ffffff', line: '#a8476a' },
   fossil: { wall: ['#c4aa7c', '#dcc79f'], glass: '#fff3d6', bone: ['#e2cfa6', '#fdf6e4'], line: '#a98f61', hole: '#866c43' },
 };
 export const clock = { value: 0 }; // seconds, for the scans that move
@@ -119,6 +121,8 @@ const SPARK = { attrs: 'attribute float _run;', code: `float zap(float s, float 
   float spark(float s) { return min(1., 1.1 * zap(s, 0.) + .6 * zap(s, .16)); }`, at: to => push(to, 1.3, 'spark(_run * 500.)') };
 // Muscles flex one after another, from the foot up to the ears. Keep it barely visible: at four times this height it looked disturbing. Nothing moves in the grooves, so neighbors never come apart.
 const FLEX = { attrs: 'attribute float _groove, _flex;', code: `float flex() { float t = fract(uTime * .15 - _flex), x = min(_groove * 100. / 38., 1.); return x * x * (3. - 2. * x) * smoothstep(0., .28, t) * smoothstep(.7, .32, t); }`, at: to => push(to, 2, 'flex()') };
+// A sound that has reached the inner ear: a soft glow from the eardrum round the spiral and down the nerve. s: how far along, 0 to 1.
+const HUM = { attrs: 'attribute float _run;', code: 'float hum(float s) { float d = (fract(s * .5 - uTime * .11) - .5) * 2.; return exp(-d * d / .009) * smoothstep(.0, .06, s) * smoothstep(1., .94, s); }', at: to => push(to, 1.2, 'hum(_run)') };
 const flat = (view, opts, frag, extra = {}) => new T.ShaderMaterial({
   ...opts, uniforms: { uSpan: views[view].uSpan, ...extra },
   vertexShader: `${frag.pose ? 'uniform vec2 uLook; uniform vec3 uEyes[2];' : ''} ${frag.run ? 'uniform float uTime; attribute float _run; varying float vRun;' : ''} ${frag.muscle ? 'uniform float uTime; attribute float _groove, _tone, _fibre, _flex; varying vec3 vMuscle; varying float vFlex;' : ''} ${frag.motion?.code ?? ''} ${frag.cut ? 'attribute vec2 _cut; varying vec2 vCut;' : ''} ${frag.join ? 'attribute float _join; varying float vJoin;' : ''} ${frag.film ? 'uniform float uTime; attribute vec2 _film; varying vec2 vFilm;' : ''} varying vec3 vN, vP; varying vec3 vE; varying float vNear; void main() { vN = normalMatrix * normal; vP = position; ${frag.muscle ? 'vMuscle = vec3(_groove, _tone, _fibre); vFlex = flex();' : ''} ${frag.run ? 'vRun = _run * 2000.;' : ''} ${frag.cut ? 'vCut = _cut * 100.;' : ''} ${frag.join ? 'vJoin = _join * 100.;' : ''} ${frag.film ? 'vFilm = _film * vec2(2000., 1.);' : ''} vec3 at = position; ${frag.motion?.at('at') ?? ''} ${frag.pose ?? ''} vec4 e = modelViewMatrix * vec4(at, 1.); vE = -e.xyz; vNear = e.z - modelViewMatrix[3].z; gl_Position = projectionMatrix * e; }`,
@@ -279,6 +283,21 @@ async function digestion(body) {
   }
 }
 
+// Hearing: each cat ear is the opening. It narrows into the canal, then come the eardrum, three tiny bones, the spiral and the nerve.
+async function ear(body) {
+  const curl = [[199.8,214.7],[197.7,209.7],[194.5,205.4],[190.3,202.2],[185.5,200.2],[180.4,199.6],[175.5,200.3],[171.0,202.3],[167.3,205.2],[164.5,208.9],[162.8,213.1],[162.3,217.5],[162.9,221.8],[164.6,225.6],[167.2,228.8],[170.3,231.1],[173.9,232.4],[177.6,232.8],[181.1,232.3],[184.2,230.8],[186.8,228.7],[188.6,226.1],[189.6,223.2],[189.9,220.3],[189.3,217.5],[188.1,215.2],[186.4,213.3],[184.4,212.0],[182.2,211.4],[180.0,211.4],[178.1,212.0],[176.6,213.1]];
+  const v = 'ear', add = shell(body, v, ['.0', '.05']), glow = `c = mix(c, ${glsl('#fff0a8')}, .65 * hum(vRun / 2000.));`, seam = color => `c = mix(c, ${glsl(color)}, crisp(1.7 - vJoin));`;
+  // The line between the turns of each spiral. Both ears are turned 30 degrees outward, so it's worked out as if they faced straight ahead.
+  const coil = `${UNITS} q.x = 247.75 - abs(q.x - 247.75); vec3 o = q - vec3(202., 0., 44.); q.x = 202. + o.x * .86603 + o.z * .5; if (q.y > 184.) { float line = 9.; ${lines([curl])} c = mix(c, ${glsl('#a8476a')}, crisp(1.5 - line)); }`;
+  const paint = {
+    Canal: [part(v, '#f6b792', '#ffd0b0', .5, `c = mix(c, mix(${glsl('#d97a6b')}, ${glsl('#ee9a86')}, smoothstep(-.5, .6, sun)), crisp(vJoin));`, null, {}, true), inkLine('#b8683f', .7, v, false, .0012)],
+    Drum: [part(v, '#ddd6f2', '#fdfbff', .4)], Bones: [part(v, '#ecdcb4', '#fff6de', .4), inkLine('#8f8468', .6, v, false, .0002)],
+    Inner: [part(v, '#fb9fb6', '#ffb9ca', .5, glow + coil, null, { uTime: clock }, false, HUM), inkLine('#a8476a', .7, v, false, .0006, false, HUM)],
+    Nerve: [part(v, '#f3bb48', '#ffd76f', .6, glow + seam('#b97a14'), null, { uTime: clock }, true, HUM), inkLine('#b97a14', .6, v, false, .0001, false, HUM)],
+  };
+  for (const m of await unpack(earModel)) add(m.geometry, ...paint[m.name]);
+}
+
 // Circuit board: the skin becomes the board, with real raised traces, pads and chips on it. Light runs along the traces.
 async function circuit(body) {
   const v = 'circuit', g = views[v].group, both = { side: 2 }, edge = inkLine('#0a0d08', 1, v, true);
@@ -374,7 +393,7 @@ export async function load() {
 
 // The other scans load after the broccoli is on the page, in the order of the links, two at a time.
 // No link shows the muscles right now, so they don't load. To use them again, add [['muscle'], muscles] here.
-const SCANS = [[['circuit'], circuit], [['nerves'], nerves], [['heart'], heart], [['xray', 'fossil'], bones], [['lungs'], lungs], [['film'], film], [['digestion'], digestion]];
+const SCANS = [[['circuit'], circuit], [['nerves'], nerves], [['heart'], heart], [['xray', 'fossil'], bones], [['ear'], ear], [['lungs'], lungs], [['film'], film], [['digestion'], digestion]];
 // warm() gets a scan's shaders ready, so that the page doesn't stutter the first time the scan shows.
 export async function loadScans(body, warm) {
   const next = async () => {
