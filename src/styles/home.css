@@ -6,7 +6,8 @@
 }
 
 .home-page #main-content { display: grid; flex: 1 0 auto; }
-.home-page .site-header { border-bottom-color: transparent; }
+/* The same line as on other pages, but see-through, so it takes on the scan's page color. */
+.home-page .site-header { border-bottom-color: color-mix(in srgb, var(--ink) 18%, transparent); }
 
 .home-stage { position: relative; display: grid; min-width: 0; overflow: clip; }
 
