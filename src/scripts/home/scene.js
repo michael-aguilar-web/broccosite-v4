@@ -48,7 +48,9 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   canvas.addEventListener('keydown', e => { const k = { ArrowLeft: -.25, ArrowRight: .25 }[e.key]; if (k) { yaw += k; turned = true; onhands(false); e.preventDefault(); } });
 
   const wrap = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
-  size(); await gl.compileAsync(scene, cam);
+  // Lets the graphics card get ready without freezing the page. Its answer can take seconds while nothing else is drawing, so stop waiting after a moment and draw anyway.
+  const prepare = (group, most) => Promise.race([gl.compileAsync(group, cam, scene), new Promise(done => setTimeout(done, most))]);
+  size(); await prepare(scene, 400);
   let last = performance.now(), t = 0, running = false;
   const frame = ms => {
     if (running) requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (ms - last) / 1000)); last = ms; if (!W || document.hidden) return;
@@ -67,5 +69,5 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   // The first picture is drawn once and then holds still, until start() lets the broccoli move.
   await new Promise(done => requestAnimationFrame(ms => { frame(ms); done(); }));
   new ResizeObserver(() => { size(); if (!running) frame(performance.now()); }).observe(canvas);
-  return { start() { running = true; requestAnimationFrame(frame); loadScans(now.body, group => gl.compileAsync(group, cam, scene)); }, has: view => ready.has(view), show(view) { asked = view; hurry(view); }, recenter() { turned = false; vy = vp = 0; } };
+  return { start() { running = true; requestAnimationFrame(frame); loadScans(now.body, group => prepare(group, 1500)); }, has: view => ready.has(view), show(view) { asked = view; hurry(view); }, recenter() { turned = false; vy = vp = 0; } };
 }
