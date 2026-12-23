@@ -6,7 +6,7 @@ const title = stage.querySelector('h1'), names = document.querySelector('.home-l
 const stacked = matchMedia('(max-width: 51.25rem)'), noHover = matchMedia('(hover: none)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const LINGER = 2500; // how long the broccoli stays as you left it
 const introducing = intro(document.getElementById('home-intro'), canvas, place);
-let scene = null, on = null, timer, resting, lingering = false;
+let scene = null, on = null, timer, resting, lingering = false, held = false;
 
 function choose(link) {
   if (link === on) return;
@@ -20,10 +20,10 @@ const stop = () => clearInterval(timer);
 
 // One countdown does both: the broccoli turns back to the front, and goes green again once you've left its link.
 const rest = () => { scene?.recenter(); if (lingering) choose(null); };
-const wait = () => { clearTimeout(resting); resting = setTimeout(rest, LINGER); };
+const wait = () => { clearTimeout(resting); if (!held) resting = setTimeout(rest, LINGER); };
 const leave = () => { lingering = true; wait(); };
 // Holding the broccoli pauses the countdown, and letting go starts it over.
-const onhands = holding => holding ? clearTimeout(resting) : wait();
+const onhands = holding => { held = holding; wait(); };
 
 for (const link of links) {
   const enter = () => { stop(); lingering = false; choose(link); };
