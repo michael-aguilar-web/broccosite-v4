@@ -216,7 +216,6 @@ async function bones(body) {
     const add = shell(body, view, view === 'xray' ? ['.05', '.72'] : ['.04', '.5']), solid = bone(view), ink = inkLine(LOOK[view].line, .55, view, false, .00015);
     for (const m of meshes) add(m.geometry, solid, ink);
     for (const [x, y, z] of SPINE) for (const o of add(disc, solid, ink)) o.position.set((x - 247.5) * .0076693, (261.485 - y) * .0076693, (z + 14) * .0076693);
-    ready.add(view);
   }
 }
 
@@ -248,7 +247,6 @@ async function nerves(body) {
     look.uEyes.value[i].addVectors(lo, hi).multiplyScalar(.5);
   }
   for (const m of parts) add(m.geometry, ...paint[m.name]);
-  ready.add(v);
 }
 const UNITS = 'vec3 q = vP * vec3(1., -1., 1.) / .007669322 + vec3(247.5007, 261.48485, -5.98715);';
 // Heart and vessels. Only the heart swells, around its own middle: lub-dub, then a rest. The vessels stay put.
@@ -267,7 +265,6 @@ async function heart(body) {
   const parts = await unpack(heartModel), mid = parts.find(m => m.name === 'Heart').geometry; mid.computeBoundingBox();
   const c = mid.boundingBox.getCenter(V());
   for (const m of parts) { const made = add(m.geometry, ...paint[m.name]); if (m.name === 'Heart') for (const o of made) beating.push([o, c]); }
-  ready.add(v);
 }
 const lines = (pts, to = 'line') => pts.flatMap(l => l.slice(1).map((q, i) => `${to} = min(${to}, seg(q.xy, vec2(${l[i].map(n => n.toFixed(1))}), vec2(${q.map(n => n.toFixed(1))})));`)).join(' ');
 const curve = (x, y, s, pts = SMILE) => [pts.map(([a, b]) => [x + (a - 275) * s, y + (b - 246) * s])];
@@ -283,7 +280,6 @@ async function lungs(body) {
     const [, kind, side] = m.name.match(/^(.*?)(Left|Right)?$/), made = add(m.geometry, ...paint[kind]);
     if (side) for (const o of made) breathing.push([o, mid[side]]);
   }
-  ready.add(v);
 }
 // Digestion: a happy stomach that blinks and gently squishes, with one long gut winding round behind it and down the stalk.
 const squishing = [];
@@ -304,7 +300,6 @@ async function digestion(body) {
     const made = add(m.geometry, ...paint[m.name]);
     if (m.name === 'Stomach') { m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(V()); for (const o of made) squishing.push([o, c]); }
   }
-  ready.add(v);
 }
 
 // Circuit board: the skin becomes the board, with real raised traces, pads and chips on it. Light runs along the traces.
@@ -323,7 +318,6 @@ async function circuit(body) {
     g.add(new T.Mesh(m.geometry, paint[m.name]));
     if (/Chips|Pins/.test(m.name)) { const o = new T.Mesh(m.geometry, edge); o.renderOrder = -2; g.add(o); } // where they stick out past the edge
   }
-  ready.add(v);
 }
 
 // Film: one long strip floating in a pale blue fluid. It's a still piece of film: the pictures never change,
@@ -365,7 +359,6 @@ async function film(body) {
     c = mix(c, ${glsl(LOOK.film.wall[1])}, .56 * smoothstep(.2, -.75, vNear)); gl_FragColor = vec4(c, 1.);` }, { uArt: { value: art }, uTime: clock });
   for (const m of await unpack(filmModel)) add(m.geometry, strip);
   views[v].group.add(bubbles(v));
-  ready.add(v);
 }
 // All the bubbles are one shape: a square per bubble that always faces you, moved and faded by the graphics card.
 const bubbles = v => {
@@ -400,7 +393,20 @@ export async function load() {
   const body = meshes.filter(m => !/Eye|Mouth/.test(m.name));
   for (const v in views) if (v !== 'skin') { views[v].group.visible = false; g.add(views[v].group); }
   for (const m of body) for (const [mat, order] of [[inkLine('#0a0d08', 1, 'muscle', true), -2], [flat('muscle', { side: T.BackSide }, { main: `gl_FragColor = vec4(${glsl('#f28d8a')}, 1.);` }), -1], [muscle(m.name === 'Stalk'), 0]]) { const o = new T.Mesh(m.geometry, mat); o.renderOrder = order; views.muscle.group.add(o); }
-  ready.add('muscle');
-  for (const scan of [bones, nerves, heart, lungs, digestion, circuit, film]) scan(body).catch(() => {}); // a scan that fails to load just stays off
   return { g, eyes, body };
 }
+
+// The other scans load after the broccoli is on the page, in the order of the links, two at a time.
+const SCANS = [[['circuit'], circuit], [['nerves'], nerves], [['muscle'], () => {}], [['xray', 'fossil'], bones], [['lungs'], lungs], [['heart'], heart], [['film'], film], [['digestion'], digestion]];
+// warm() gets a scan's shaders ready, so that the page doesn't stutter the first time the scan shows.
+export async function loadScans(body, warm) {
+  const next = async () => {
+    for (let scan; (scan = SCANS.shift());) {
+      const [names, build] = scan;
+      try { await build(body); for (const v of names) { await warm(views[v].group); ready.add(v); } } catch { /* a scan that fails to load just stays off */ }
+    }
+  };
+  await Promise.all([next(), next()]);
+}
+// Moves a scan to the front of the line, for when someone points at its link early.
+export function hurry(view) { const k = SCANS.findIndex(([names]) => names.includes(view)); if (k > 0) SCANS.unshift(...SCANS.splice(k, 1)); }

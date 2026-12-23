@@ -2,6 +2,9 @@
 import SiteHeader from '../components/SiteHeader.astro';
 import GoogleAnalytics from '../components/GoogleAnalytics.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import outfit from '../assets/fonts/outfit-latin.woff2?url';
+import quicksand from '../assets/fonts/quicksand-latin.woff2?url';
+import '../styles/fonts.css';
 import '../styles/brocco-tokens.css';
 import '../styles/global.css';
 import '../styles/content.css';
@@ -35,10 +38,9 @@ const shareImage = new URL(image ?? '/broccocolon3.png', Astro.site);
     <GoogleAnalytics />
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={description} />
-    <link rel="icon" type="image/png" href="/broccocolon3.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..700&family=Quicksand:wght@400..700&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="preload" href={quicksand} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={outfit} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
     <link rel="canonical" href={pageUrl} />
     <meta property="og:type" content="website" />
@@ -48,6 +50,7 @@ const shareImage = new URL(image ?? '/broccocolon3.png', Astro.site);
     <meta property="og:url" content={pageUrl} />
     <meta property="og:image" content={shareImage} />
     <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+    <slot name="head" />
   </head>
   <body class={pageClass}>
     <a class="skip-link" href="#main-content">skip to content</a>

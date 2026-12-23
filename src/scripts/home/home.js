@@ -51,8 +51,8 @@ const next = () => { stop(); choose(tour[tour.indexOf(on) + 1] ?? null); if (!no
 import('./scene.js').then(async ({ broccoli }) => {
   scene = await broccoli(canvas, { place, onscan, onhands, ontap: next });
   if (!scene) return;
-  canvas.classList.add('is-ready');
+  canvas.classList.add('is-ready'); scene.start();
   if (on) scene.show(on.dataset.view);
   // Nothing can hover on a phone, so there it walks through the scans until someone touches a link.
-  else if (noHover.matches && !calm.matches) timer = setInterval(() => choose(tour[(tour.indexOf(on) + 1) % tour.length]), 2600);
+  else if (noHover.matches && !calm.matches) timer = setInterval(() => { const k = tour.indexOf(on) + 1, link = [...tour.slice(k), ...tour.slice(0, k)].find(a => scene.has(a.dataset.view)); if (link) choose(link); }, 2600);
 }).catch(() => { canvas.hidden = true; });

@@ -1,6 +1,6 @@
 // Puts the broccoli on the page: size and place, spinning, zooming and the scan sweep.
 import * as T from 'three';
-import { beat, breathe, clock, ink, load, lookAround, ready, squish, views } from './model.js';
+import { beat, breathe, clock, hurry, ink, load, loadScans, lookAround, ready, squish, views } from './model.js';
 
 // place() returns where the middle of the broccoli goes and how tall it is, in canvas pixels.
 export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
@@ -15,7 +15,7 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   const seen = d => { let t = -9, b = 9, l = 9, r = -9; for (const p of cloud) { const y = p.y / (d - p.z), x = p.x / (d - p.z); if (y > t) t = y; if (y < b) b = y; if (x < l) l = x; if (x > r) r = x; } return { t, b, l, r }; };
   let W = 1, H = 1, at = { x: 0, y: 0, size: 1 }, fit = 9, yaw = calm ? 0 : -.9, pitch = .1, zoom = 1, zz = 1, vy = 0, vp = 0, held = false, turned = false, blink = 3, hop = 0;
   const size = () => {
-    const r = canvas.getBoundingClientRect(); W = r.width; H = r.height; if (!W) return;
+    W = canvas.clientWidth; H = canvas.clientHeight; if (!W) return;
     gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.setSize(W, H, false); at = place(W, H);
     const k = H / 2 / Math.tan(cam.fov * Math.PI / 360); fit = 9; for (let i = 0; i < 8; i++) { const o = seen(fit); fit *= (o.t - o.b) * k / at.size; }
     const o = seen(fit); cam.aspect = W / H; cam.setViewOffset(W, H, W / 2 - at.x + (o.l + o.r) / 2 * k, H / 2 - at.y - (o.t + o.b) / 2 * k, W, H);
@@ -48,10 +48,10 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
   canvas.addEventListener('keydown', e => { const k = { ArrowLeft: -.25, ArrowRight: .25 }[e.key]; if (k) { yaw += k; turned = true; onhands(false); e.preventDefault(); } });
 
   const wrap = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
-  new ResizeObserver(size).observe(canvas); size();
-  let last = performance.now(), t = 0;
-  requestAnimationFrame(function frame(ms) {
-    requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (ms - last) / 1000)); last = ms; if (!W || document.hidden) return;
+  size(); await gl.compileAsync(scene, cam);
+  let last = performance.now(), t = 0, running = false;
+  const frame = ms => {
+    if (running) requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (ms - last) / 1000)); last = ms; if (!W || document.hidden) return;
     t += dt; const ease = k => calm ? 1 : 1 - Math.exp(-dt * k);
     if (!held) {
       if (!turned) { yaw += wrap((calm ? 0 : Math.sin(t * .55) * .2) - yaw) * ease(2.2); pitch += (.1 + (calm ? 0 : Math.sin(t * .4) * .03) - pitch) * ease(2.2); }
@@ -63,6 +63,9 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
     if (!calm) { lookAround(dt, ease(14)); clock.value = t; beat(t); breathe(t); squish(t); }
     const px = Math.max(2.6, at.size * .0085); ink.uPx.value.set(px * 2 / W, px * 2 / H);
     scan(dt); cam.position.set(0, 0, fit / zz); cam.lookAt(0, 0, 0); scene.updateMatrixWorld(true); gl.render(scene, cam);
-  });
-  return { show(view) { asked = view; }, recenter() { turned = false; vy = vp = 0; } };
+  };
+  // The first picture is drawn once and then holds still, until start() lets the broccoli move.
+  await new Promise(done => requestAnimationFrame(ms => { frame(ms); done(); }));
+  new ResizeObserver(() => { size(); if (!running) frame(performance.now()); }).observe(canvas);
+  return { start() { running = true; requestAnimationFrame(frame); loadScans(now.body, group => gl.compileAsync(group, cam, scene)); }, has: view => ready.has(view), show(view) { asked = view; hurry(view); }, recenter() { turned = false; vy = vp = 0; } };
 }
