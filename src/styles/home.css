@@ -32,8 +32,8 @@
   top: -2px;
   left: 0;
   height: 4px;
-  border-radius: 3px;
   opacity: 0;
+  mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); /* fades out before it reaches the greeting */
   pointer-events: none;
 }
 

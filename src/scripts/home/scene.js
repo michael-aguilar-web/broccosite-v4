@@ -23,7 +23,7 @@ export async function broccoli(canvas, { place, onscan, onhands, ontap }) {
     // How far the body reaches to each side at each height, for the scan's line. Smoothed, so that the line's length changes gently.
     const rows = Array.from({ length: 41 }, () => [0, 0]);
     for (const p of cloud) { const row = rows[Math.round((o.t - p.y / (fit - p.z)) / (o.t - o.b) * 40)], x = (p.x / (fit - p.z) - (o.l + o.r) / 2) * k; if (x < row[0]) row[0] = x; if (x > row[1]) row[1] = x; }
-    edges = rows.map((_, i) => { const near = rows.slice(Math.max(0, i - 3), i + 4); return [0, 1].map(side => near.reduce((sum, row) => sum + row[side], 0) / near.length + (side - .5) * at.size * .12); });
+    edges = rows.map((_, i) => { const near = rows.slice(Math.max(0, i - 3), i + 4); return [0, 1].map(side => near.reduce((sum, row) => sum + row[side], 0) / near.length + (side - .5) * at.size * .18); });
   };
   // --- scans: a line travels down the body, with the next scan above it and the last one below
   let shown = 'skin', next = null, asked = 'skin', sweep = 0;
